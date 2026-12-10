@@ -35,6 +35,8 @@
 #include "datastreams.h"
 #include <miniaudio_wdl_resampler.h>
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -1574,15 +1576,17 @@ public:
 	}
 };
 class sound_impl final : public mixer_impl, public virtual sound {
-	// The following is so that MiniAudio can notify us when it finishes loading a sound. We also use a fence, but sometimes we just want to check without having to commit to blocking.
+	// The following is so that MiniAudio can notify us when it finishes loading a sound.
+	// We can't use a ma_fence for this because MiniAudio also releases it from the job that decodes the file, which may happen after the sound is reported as loaded and thus after we've been destroyed. The notification only comes from the sound's own loading job, which ma_sound_uninit waits for.
 	typedef struct {
 		ma_async_notification_callbacks cb;
-		std::atomic_flag *pAtomicFlag;
+		sound_impl *snd;
 	} async_notification_callbacks;
 	std::string pcm_buffer;      // When loading from raw PCM (like TTS) we store the intermediate wav data here so we can take advantage of async loading to return quickly. Makes a substantial difference in the responsiveness of TTS calls.
 	std::string loaded_filename; // Contains the loaded filename as passed in the load/stream method, used just for convenience.
-	ma_fence fence;
 	async_notification_callbacks notification_callbacks;
+	std::mutex load_mutex;
+	std::condition_variable load_condition;
 	mutable std::atomic_flag load_completed;
 	unique_ptr<ma_pcm_rb> pcm_stream;
 	bool paused;
@@ -1601,19 +1605,19 @@ class sound_impl final : public mixer_impl, public virtual sound {
 	}
 public:
 	static void async_notification_callback(ma_async_notification *pNotification) {
-		async_notification_callbacks *anc = (async_notification_callbacks *)pNotification;
-		anc->pAtomicFlag->test_and_set();
+		sound_impl *s = ((async_notification_callbacks *)pNotification)->snd;
+		unique_lock<mutex> lock(s->load_mutex);
+		s->load_completed.test_and_set();
+		s->load_condition.notify_all();
 	}
 	sound_impl(audio_engine *e) : paused(false), should_autoclose(false), datasource(nullptr), pcm_stream(nullptr), mixer_impl(dynamic_cast <audio_engine_impl*> (e), false), pcm_buffer() {
 		init_sound();
 		snd = nullptr;
-		ma_fence_init(&fence);
 		notification_callbacks.cb.onSignal = &async_notification_callback;
-		notification_callbacks.pAtomicFlag = &load_completed;
+		notification_callbacks.snd = this;
 	}
 	~sound_impl() {
 		close();
-		ma_fence_uninit(&fence);
 	}
 	inline void release() override {
 		if (asAtomicDec(refcount) < 1) {
@@ -1638,7 +1642,6 @@ public:
 		}
 		ma_sound_config cfg = ma_sound_config_init();
 		ma_resource_manager_pipeline_notifications notifications = ma_resource_manager_pipeline_notifications_init();
-		notifications.done.pFence = &fence;
 		notifications.done.pNotification = &notification_callbacks;
 		cfg.flags = ma_flags;
 		cfg.pFilePath = triplet.c_str();
@@ -1649,6 +1652,7 @@ public:
 		I'll raise an issue with MA to see if he'd be okay with this change. For now we'll just wait a few milliseconds for the backlog to clear and fail permanently if we see multiple MA_OUT_OF_MEMORY conditions back  to back. This should give the job queue time
 		*/
 		for (int i = 0; i < 10; i++) {
+			load_completed.clear(); // A failed attempt also signals the notification.
 			g_soundsystem_last_error = ma_sound_init_ex(engine->get_ma_engine(), &cfg, &*snd);
 			if (g_soundsystem_last_error == MA_OUT_OF_MEMORY) {
 				// See above; this is probably job queue backlog rather than an actual out of memory. Take a break and try again.
@@ -1798,7 +1802,10 @@ public:
 	bool close() override {
 		if (!snd) return false;
 		// It's possible that this sound could still be loading in a job thread when we try to destroy it. Unfortunately there isn't a way to cancel this, so we have to just wait.
-		if (!load_completed.test()) ma_fence_wait(&fence);
+		{
+			unique_lock<mutex> lock(load_mutex);
+			load_condition.wait(lock, [this] { return load_completed.test(); });
+		}
 		if (spatializer) {
 			unique_lock<mutex> lock(spatialization_params_mutex);
 			node_chain->remove_node(spatializer);

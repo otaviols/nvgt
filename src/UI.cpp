@@ -65,11 +65,11 @@
 // With NVGT_NO_DIALOGS set, dialogs are printed to stderr instead of shown: on a build server nobody can answer them, and an unhandled exception would hang the process instead of ending it.
 static bool dialog_to_stderr(const std::string& title, const std::string& text) {
 	if (Poco::Environment::get("NVGT_NO_DIALOGS", "").empty()) return false;
-	fprintf(stderr, "%s: %s
-", title.c_str(), text.c_str());
+	fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
 	fflush(stderr);
 	return true;
 }
+
 int message_box(const std::string& title, const std::string& text, const std::vector<std::string>& buttons, unsigned int mb_flags) {
 	if (dialog_to_stderr(title, text)) return 0; // No button was pressed.
 	// Start with the buttons.
@@ -242,8 +242,7 @@ std::string input_box(const std::string& title, const std::string& text, const s
 	#endif
 }
 bool info_box(const std::string& title, const std::string& text, const std::string& value) {
-	if (dialog_to_stderr(title, text.empty() ? value : text + "
-" + value)) return true;
+	if (dialog_to_stderr(title, text.empty() ? value : text + "\n" + value)) return true;
 	#ifdef _WIN32
 	std::wstring titleU, textU, valueU;
 	Poco::UnicodeConverter::convert(title, titleU);

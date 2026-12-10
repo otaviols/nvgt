@@ -1,0 +1,57 @@
+--- a/miniaudio.h
++++ b/miniaudio.h
+@@ -71028,7 +71028,20 @@
+                 /* Threading is enabled. The job queue will deal with the rest of the cleanup from here. */
+             }
+         } else {
+-            /* The sound isn't loading so we can just free the node here. */
++            /*
++            The node isn't loading, so it can be freed synchronously here. But first wait for any
++            in-flight job to fully retire. A decoded-paged node reports MA_SUCCESS as soon as it is
++            playable, while page_data_buffer_node jobs keep decoding the remaining pages and only
++            increment the execution pointer at their tail. Freeing the node the instant we observe a
++            non-BUSY result therefore races the tail of such a job, which then reads/writes freed
++            memory. Wait for the execution pointer to catch up to the execution counter so no job is
++            still referencing the node, exactly as the asynchronous free path relies on for ordering.
++            (Mirrors the data-buffer fix in ma_resource_manager_data_buffer_uninit.)
++            */
++            while (ma_atomic_load_32(&pDataBufferNode->executionPointer) != ma_atomic_load_32(&pDataBufferNode->executionCounter)) {
++                ma_yield();
++            }
++
+             ma_resource_manager_data_buffer_node_free(pResourceManager, pDataBufferNode);
+         }
+     }
+@@ -71334,7 +71347,19 @@
+     }
+ 
+     if (ma_resource_manager_data_buffer_result(pDataBuffer) == MA_SUCCESS) {
+-        /* The data buffer can be deleted synchronously. */
++        /*
++        The data buffer can be deleted synchronously. Before doing so we must wait for any
++        in-flight load job to fully retire. The load job publishes its result code (which is what
++        makes us take this branch) a few instructions before it finishes referencing pDataBuffer
++        and increments the execution pointer. Tearing the buffer down the instant we observe
++        MA_SUCCESS therefore races the tail of the load job, which then reads and writes freed
++        memory. Wait for the execution pointer to catch up to the execution counter so that no job
++        is still referencing the buffer, exactly as the asynchronous path relies on for ordering.
++        */
++        while (ma_atomic_load_32(&pDataBuffer->executionPointer) != ma_atomic_load_32(&pDataBuffer->executionCounter)) {
++            ma_yield();
++        }
++
+         return ma_resource_manager_data_buffer_uninit_internal(pDataBuffer);
+     } else {
+         /*
+@@ -71369,6 +71394,11 @@
+         }
+ 
+         ma_resource_manager_inline_notification_wait_and_uninit(&notification);
++
++        /* The free job signals completion before its final access to the data buffer. */
++        while (ma_atomic_load_32(&pDataBuffer->executionPointer) != ma_atomic_load_32(&pDataBuffer->executionCounter)) {
++            ma_yield();
++        }
+     }
+ 
+     return result;

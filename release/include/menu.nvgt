@@ -225,7 +225,7 @@ class menu {
 	#if_not plugin_legacy_sound
 	bool play(const string&in soundpath) {
 		if (soundpath.empty()) return false;
-		return  sound_play(sounds_prefix + soundpath + sounds_suffix, pack_file = (@pack_file != null? pack_file : sound_default_pack)) != null;
+		return @sound_play(sounds_prefix + soundpath + sounds_suffix, pack_file = (@pack_file != null? pack_file : sound_default_pack)) != null;
 	}
 	#endif
 	private int on_form_list_event(audio_form@ f, int c, control_event_type event, dictionary@ args) {
@@ -272,7 +272,7 @@ void learn_game_sounds_menu(const name_value_collection&in sfx, const string&in 
 		}
 		if (r) continue;
 		if (m.selected_item < 0) return;
-		if (m.selected_item >= sfx.size()) {
+		if (m.selected_item >= int(sfx.size())) {
 			m.play(select_sound);
 			return;
 		}
@@ -282,7 +282,7 @@ void learn_game_sounds_menu(const name_value_collection&in sfx, const string&in 
 			filename = options.random();
 		}
 		string[]@ randoms = random_select.split(filename);
-		while (randoms.length() == 5) @randoms = random_select.split((filename = randoms[1] + random(parse_float(randoms[2]), parse_float(randoms[3])) + randoms[4]));
+		while (randoms.length() == 5) @randoms = random_select.split((filename = randoms[1] + random(parse_int(randoms[2]), parse_int(randoms[3])) + randoms[4]));
 		bool loop = filename.starts_with("~");
 		if (loop) filename.erase(0, 1);
 		if (!filename.empty()) {
@@ -318,7 +318,10 @@ int choose_number(const string&in intro, int low, int high, int current) {
 	m.automatic_intro = false;
 	m.focus_first_item = false;
 	for (int i = low; i <= high; i++) m.add_item("" + i);
-	m.set_focused_item(fmax(0, fmin(current - low, high - low)), false);
+	int focus = current - low; // Kept in ints: the engine's min, max and clamp all work in doubles.
+	if (focus > high - low) focus = high - low;
+	if (focus < 0) focus = 0;
+	m.set_focused_item(focus, false);
 	m.intro();
 	while (m.monitor()) wait(5);
 	if (m.selected_item < 0) return -1;

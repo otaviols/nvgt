@@ -120,7 +120,7 @@ shared class ini {
 			string identifier;
 			string value;
 			bool is_escape = false;
-			int line_length = l.length(); // to avoid calling l.length() at every iteration of parsing loops.
+			uint line_length = l.length(); // to avoid calling l.length() at every iteration of parsing loops.
 			// Is this a section identifier? If so, add the tmp_session to the ini_sections array and start a new one since this means the previous section has finished loading.
 			if (l[0] == "[") {
 				// Lets make sure a right bracket even exists before performing more expensive parsing, because if it doesn't then this data is invalid.
@@ -658,9 +658,9 @@ shared string INI_VERIFY_IDENT(const string& in identifier) {
 		return "";
 	if (identifier.find("  ") > -1)
 		return "unescaped spaces in identifier";
-	int ident_length = identifier.length();
-	for (uint c = 0; c < ident_length; c++) {
-		if (!INI_IS_VALID_IDENT_CHAR(identifier[c]) and c != "\\" and identifier[c] != " ")
+	// A backslash is refused with the rest: the parser reads it as an escape, so it would not survive a save and load.
+	for (uint c = 0; c < identifier.length(); c++) {
+		if (!INI_IS_VALID_IDENT_CHAR(identifier[c]) and identifier[c] != " ")
 			return "invalid characters in identifier";
 	}
 	return "";

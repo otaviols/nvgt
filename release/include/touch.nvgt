@@ -728,5 +728,5 @@ class touch_screen_finger {
 	float get_x() property { return this.current_pos.x; }
 	float get_y() property { return this.current_pos.y; }
 	float get_pressure() property { return this.internal_finger.pressure; }
-	int64 get_active_time() const property { return ticks() - this.creation_time; }
+	uint64 get_active_time() const property { return ticks() - this.creation_time; } // Unsigned like the ticks it counts.
 }

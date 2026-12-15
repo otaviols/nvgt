@@ -1,0 +1,11 @@
+// AI generated tests for touch_screen_finger.active_time from touch.nvgt, which the long press check compares with the unsigned long_press_time.
+#include "touch.nvgt"
+
+void test_touch_finger_active_time() {
+	touch_finger raw;
+	touch_screen_finger finger(raw);
+	wait(30);
+	assert(finger.active_time >= 30 and finger.active_time < 5000, "active_time " + finger.active_time);
+	touch_gesture_manager manager;
+	assert(finger.active_time < manager.long_press_time); // Not long enough to be a long press yet.
+}

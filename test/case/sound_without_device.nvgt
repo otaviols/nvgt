@@ -10,6 +10,8 @@ void test_sound_without_device_throws() {
 	}
 	assert(threw, "a sound needs the default engine, and there is none");
 	assert(@sound_play("data/audio/one.ogg") == null);
+	tts_voice voice;
+	voice.speak("hello"); // Nothing to speak through, so it says nothing (returns false); it used to crash.
 }
 
 void test_sound_without_device_no_device_engine() {

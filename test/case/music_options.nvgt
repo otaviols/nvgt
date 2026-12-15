@@ -20,6 +20,7 @@ void test_music_option_units() {
 }
 
 void test_music_startpos_seeks() {
+	if (@sound_default_engine == null) @sound_default_engine = audio_engine(AUDIO_ENGINE_NO_DEVICE, 44100, 2); // A machine without a sound device.
 	music_track t("data/audio/yfs.ogg; startpos=0.5");
 	assert(t.track.active, "the track should load, error " + SOUNDSYSTEM_LAST_ERROR);
 	assert(t.track.position >= 490 and t.track.position <= 510, "position " + t.track.position); // Was 0: the seek asked for 500 seconds.

@@ -1,0 +1,18 @@
+/**
+	Runs the program on a virtual clock, which only advances when the program waits.
+	bool virtual_time;
+	## Remarks:
+		While this property is true, `wait` doesn't sleep on the thread that turned it on: it advances the virtual clock by the time it was asked to wait, and returns right away. Every clock NVGT offers to measure time reads the virtual clock meanwhile: `ticks`, `microticks`, `nanoticks`, `secure_ticks`, `timer` objects (secure or not) and `timer_queue`. Code that waits for time to pass then runs as fast as the computer allows, and still sees the times it would have seen.
+		This is meant for tests: a test can let a 30 second countdown run out, or a cooldown expire, without waiting for it.
+		Each clock goes on from where it was when this property changes, in both directions, so a timer that is running across the change never sees time go back.
+		Other threads read the virtual clock too, but their `wait` calls still sleep for real time. `SYSTEM_PERFORMANCE_COUNTER` and the `DATE_` and `TIME_` properties keep following the real clock, which is how a program can still tell how much real time has passed.
+*/
+
+// Example:
+void main() {
+	virtual_time = true;
+	timer countdown;
+	wait(60000); // A minute, on the virtual clock.
+	virtual_time = false;
+	alert("Example", "The timer says " + countdown.elapsed + " milliseconds passed, though almost no real time did.");
+}

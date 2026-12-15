@@ -23,6 +23,8 @@
 class CScriptArray;
 uint64_t ticks(bool secure = true);
 uint64_t microticks(bool secure = true);
+// With virtual time on, and called from the thread that turned it on, advances the virtual clock by ms and returns true: the caller must not sleep. Otherwise returns false.
+bool virtual_time_wait(int ms);
 
 class timer_queue;
 class timer_queue_item : public TimerEventInterface {

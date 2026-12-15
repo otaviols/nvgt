@@ -512,6 +512,14 @@ void refresh_window() {
 void wait(int ms) {
 	anticheat_check();
 	thread_id_t current_thread = thread_current_thread_id();
+	if (virtual_time_wait(ms)) { // The time passes on the virtual clock; only the work of a wait is done here.
+		if (g_window && g_WindowThreadId == current_thread || g_tray_count > 0 && g_tray_thread_id == current_thread) {
+			if (g_GCMode == 2) garbage_collect_action();
+			SDL_PumpEvents();
+			refresh_window();
+		}
+		return;
+	}
 	if (!(g_window && g_WindowThreadId == current_thread) && !(g_tray_count > 0 && g_tray_thread_id == current_thread)) {
 		Poco::Thread::sleep(ms);
 		return;

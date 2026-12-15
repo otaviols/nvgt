@@ -1,0 +1,60 @@
+# Fork-only: build one branch for Windows and Linux and run its test cases, in minutes instead of the hour of release.yml.
+# It downloads the prebuilt dependencies from nvgt.dev (scons deps=download) instead of building them with vcpkg, skips the stubs, and keeps nothing.
+# The file lives on our default branch so it can be dispatched; the branch to test is an input, so fix/* branches stay exactly what we send upstream:
+#   gh workflow run quick-test.yml -R otaviols/nvgt -f ref=fix/something [-f tests="run_string_arguments other_test"]
+name: quick test
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch, tag or commit to build
+        required: true
+      tests:
+        description: test names or case files to run, separated by spaces (empty = all up to level 2)
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: quick-test-${{ inputs.ref }}
+  cancel-in-progress: true
+jobs:
+  build_and_test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ inputs.ref }}
+    - name: plugins from nvgt_extra
+      run: git submodule update --init --depth 1 extra
+    - name: system packages
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y build-essential libtool libsystemd-dev libasound2-dev libx11-dev libgtk-4-dev libglib2.0-dev libspeechd-dev libudev-dev linux-libc-dev libxrandr-dev pkg-config zip xvfb
+    - name: build
+      shell: bash
+      run: |
+        pip3 install scons
+        scons -s no_stubs=1
+    - name: test
+      shell: bash
+      env:
+        NVGT_NO_DIALOGS: '1'
+        TESTS: ${{ inputs.tests }}
+      run: |
+        args=(-v -n)
+        for t in $TESTS; do args+=("-t$t"); done
+        cd test
+        if [ "$RUNNER_OS" = "Windows" ]; then nvgt=../release/nvgt.exe; run=(); else nvgt=../release/nvgt; run=(xvfb-run -a); fi
+        "${run[@]}" "$nvgt" tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
+        grep -q "tests passed successfully" ../test_output.txt
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: test_output_${{ runner.os }}
+        path: test_output.txt

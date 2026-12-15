@@ -1,0 +1,17 @@
+// AI generated tests for translate_yaw_to_direction and snap_to_degree from basic_character_controller.nvgt.
+#include "basic_character_controller.nvgt"
+
+void test_yaw_direction_names() {
+	assert(translate_yaw_to_direction(0) == "North");
+	assert(translate_yaw_to_direction(1.4) == "North"); // Each name is centered on its point.
+	assert(translate_yaw_to_direction(357.1875) == "North by West Three Quarter North");
+	assert(translate_yaw_to_direction(358.6) == "North"); // The half point before 360 wraps.
+	assert(translate_yaw_to_direction(360) == "North");
+}
+
+void test_snap_to_degree() {
+	float[] snaps = {0, 90, 180, 270};
+	assert(snap_to_degree(80, snaps) == 90);
+	assert(snap_to_degree(350, snaps) == 0);
+	assert(snap_to_degree(-100, snaps) == 270);
+}

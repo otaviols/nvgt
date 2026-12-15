@@ -18,12 +18,11 @@ const uint64 TERABYTES = uint64(1024)** 4;
 const string[] SIZE_TO_STRING_UNITS = {"B", "KB", "MB", "GB", "TB"};
 
 string size_to_string(uint64 size, uint8 round_place = 2) {
-	if (size < 1) return "1" + SIZE_TO_STRING_UNITS[0];
-	for (int8 i = SIZE_TO_STRING_UNITS.length() - 1; i >= 0; i--) {
-		if (size >= pow(1024, i) or i == 0) {
-			double rsize = round(size / pow(1024, i), round_place);
-			return rsize + SIZE_TO_STRING_UNITS[i];
-		}
+	uint unit = 0; // The largest unit the size reaches, worth scale bytes.
+	uint64 scale = 1;
+	while (unit + 1 < SIZE_TO_STRING_UNITS.length() and size / scale >= KILOBYTES) {
+		unit++;
+		scale *= KILOBYTES;
 	}
-	return size + SIZE_TO_STRING_UNITS[0];
+	return round(size / double(scale), round_place) + SIZE_TO_STRING_UNITS[unit];
 }

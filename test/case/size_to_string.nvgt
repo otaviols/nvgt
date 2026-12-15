@@ -1,0 +1,13 @@
+// AI generated tests for size_to_string from size.nvgt, which called an empty size "1B".
+#include "size.nvgt"
+
+void test_size_to_string_units() {
+	assert(size_to_string(0) == "0B"); // Was "1B".
+	assert(size_to_string(193) == "193B");
+	assert(size_to_string(1023) == "1023B");
+	assert(size_to_string(1024) == "1KB");
+	assert(size_to_string(1100, 3) == "1.074KB");
+	assert(size_to_string(3221225472) == "3GB");
+	assert(size_to_string(35184372088832) == "32TB");
+	assert(size_to_string(18446744073709551615) == "16777216TB"); // Terabytes are the largest unit.
+}

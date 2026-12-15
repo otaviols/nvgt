@@ -95,7 +95,7 @@ class dynamic_menu {
 	}
 
 	string get_item_name(int menu_item) {
-		if (menu_item<1 or menu_item>item_list.length())
+		if (menu_item < 1 or menu_item > int(item_list.length()))
 			return "";
 		return item_list[menu_item - 1].name;
 	}

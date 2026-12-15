@@ -1,0 +1,13 @@
+// AI generated tests for dynamic_menu.get_item_name from bgt_dynamic_menu.nvgt, which counts items from 1.
+#include "bgt_dynamic_menu.nvgt"
+
+void test_dynamic_menu_item_name() {
+	dynamic_menu m;
+	m.add_item("", "first");
+	m.add_item("", "second");
+	assert(m.get_item_name(1) == "first");
+	assert(m.get_item_name(2) == "second");
+	assert(m.get_item_name(0) == "");
+	assert(m.get_item_name(3) == "");
+	assert(m.get_item_name(-1) == "");
+}

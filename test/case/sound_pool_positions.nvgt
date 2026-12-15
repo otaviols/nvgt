@@ -1,0 +1,38 @@
+// AI generated tests for sound_pool's handling of fractional positions, which the earshot check and the remembered listener position used to truncate to integers. No sound is loaded, so no audio device is needed.
+#include "sound_pool.nvgt"
+
+void test_sound_pool_distance_keeps_fractions() {
+	sound_pool_item item;
+	item.is_3d = true;
+	item.x = 10;
+	assert(item.get_total_distance(4.5, 0, 0) == 5.5); // Was 5, so a sound with max_distance 5 stayed in earshot.
+	assert(item.get_total_distance(4.5, 0.5, 0) == 6); // Was 5: each axis lost its fraction.
+	assert(item.get_total_distance(10.25, 0, 0) == 0.25);
+	item.left_range = 2;
+	item.right_range = 1;
+	assert(item.get_total_distance(8.5, 0, 0) == 0); // Inside the range.
+	assert(item.get_total_distance(11.75, 0, -1.5) == 2.25); // 0.75 past the right edge plus 1.5 below.
+}
+
+void test_sound_pool_distance_1d_ignores_other_axes() {
+	sound_pool_item item;
+	item.is_3d = false;
+	item.x = -3;
+	assert(item.get_total_distance(-0.5, 40, 40) == 2.5);
+}
+
+void test_sound_pool_stationary_has_no_distance() {
+	sound_pool_item item;
+	item.is_3d = true;
+	item.stationary = true;
+	item.x = 100;
+	assert(item.get_total_distance(0, 0, 0) == 0);
+}
+
+void test_sound_pool_remembers_fractional_listener() {
+	sound_pool pool(2);
+	pool.update_listener_3d(4.5, -2.25, 1.75, 90);
+	assert(pool.last_listener_x == 4.5); // Was stored as an int, so later updates placed sounds as if the listener stood at 4.
+	assert(pool.last_listener_y == -2.25);
+	assert(pool.last_listener_z == 1.75);
+}

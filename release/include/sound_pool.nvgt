@@ -86,7 +86,7 @@ class sound_pool_item {
 		if (@handle == null)
 			return;
 		if (max_distance > 0 and looping == true and filename != "") {
-			int total_distance = get_total_distance(listener_x, listener_y, listener_z);
+			float total_distance = get_total_distance(listener_x, listener_y, listener_z);
 			if (total_distance > max_distance and handle.active == true) {
 				handle.close();
 				return;
@@ -95,7 +95,7 @@ class sound_pool_item {
 				handle.load(filename, @packfile != null ? @packfile : @sound_default_pack);
 				if (handle.active == true) {
 					if (start_offset > 0)
-						handle.seek(start_offset);
+						handle.seek(uint64(start_offset));
 					update_listener_position(listener_x, listener_y, listener_z, rotation);
 					handle.set_pan(start_pan);
 					handle.set_volume(start_volume);
@@ -162,53 +162,22 @@ class sound_pool_item {
 	/*
 	This method returns the total distance between the current sound and the listener in space. This is used to calculate in and out of earshot conditions.
 	*/
-	int get_total_distance(float listener_x, float listener_y, float listener_z) {
+	float get_total_distance(float listener_x, float listener_y, float listener_z) {
 		if (stationary == true)
 			return 0;
-		int delta_left = x - left_range;
-		int delta_right = x + right_range;
-		int delta_backward = y - backward_range;
-		int delta_forward = y + forward_range;
-		int delta_lower = z - lower_range;
-		int delta_upper = z + upper_range;
-		int true_x = listener_x;
-		int true_y = listener_y;
-		int true_z = listener_z;
-		int distance = 0;
-		if (is_3d == false) {
-			if (listener_x >= delta_left and listener_x <= delta_right)
-				return distance;
-			if (listener_x < delta_left)
-				distance = delta_left - listener_x;
-			if (listener_x > delta_right)
-				distance = listener_x - delta_right;
+		// In floats like update_listener_position, so a listener between whole units is measured from where it actually stands.
+		float distance = distance_to_range(listener_x, x - left_range, x + right_range);
+		if (is_3d == false)
 			return distance;
-		}
-		if (listener_x < delta_left)
-			true_x = delta_left;
-		else if (listener_x > delta_right)
-			true_x = delta_right;
-		if (listener_y < delta_backward)
-			true_y = delta_backward;
-		else if (listener_y > delta_forward)
-			true_y = delta_forward;
-		if (listener_z < delta_lower)
-			true_z = delta_lower;
-		else if (listener_z > delta_upper)
-			true_z = delta_upper;
-		if (listener_x < true_x)
-			distance = (true_x - listener_x);
-		if (listener_x > true_x)
-			distance = (listener_x - true_x);
-		if (listener_y < true_y)
-			distance += (true_y - listener_y);
-		if (listener_y > true_y)
-			distance += (listener_y - true_y);
-		if (listener_z < true_z)
-			distance += (true_z - listener_z);
-		if (listener_z > true_z)
-			distance += (listener_z - true_z);
-		return distance;
+		return distance + distance_to_range(listener_y, y - backward_range, y + forward_range) + distance_to_range(listener_z, z - lower_range, z + upper_range);
+	}
+
+	private float distance_to_range(float listener, float lower_edge, float upper_edge) {
+		if (listener < lower_edge)
+			return lower_edge - listener;
+		if (listener > upper_edge)
+			return listener - upper_edge;
+		return 0;
 	}
 }
 
@@ -315,7 +284,7 @@ class sound_pool {
 				return -1;
 			}
 			if (items[slot].start_offset > 0)
-				items[slot].handle.seek(items[slot].start_offset);
+				items[slot].handle.seek(uint64(items[slot].start_offset));
 			if (start_pan != 0.0)
 				items[slot].handle.set_pan(start_pan);
 			if (start_volume < 0.0)
@@ -497,23 +466,13 @@ class sound_pool {
 	}
 
 	void pause_all() {
-		int currently_playing = 0;
-		int current_length = items.length();
-		for (uint i = 0; i < current_length; i++) {
-			if (sound_is_playing(i))
-				currently_playing += 1;
+		for (uint i = 0; i < items.length(); i++)
 			pause_sound(i);
-		}
 	}
 
 	void resume_all() {
-		int currently_playing = 0;
-		int current_length = items.length();
-		for (uint i = 0; i < current_length; i++) {
+		for (uint i = 0; i < items.length(); i++)
 			resume_sound(i);
-			if (sound_is_playing(i))
-				currently_playing += 1;
-		}
 	}
 
 	void destroy_all() {
@@ -536,7 +495,7 @@ class sound_pool {
 		last_listener_z = listener_z;
 		last_listener_rotation = rotation;
 		if (refresh_y_is_elevation) this.y_is_elevation = sound_pool_default_y_elevation;
-		for (uint i = 0; i <= highest_slot; i++) {
+		for (int i = 0; i <= highest_slot; i++) {
 			if (refresh_y_is_elevation) items[i].y_is_elevation = this.y_is_elevation;
 			items[i].update(listener_x, listener_y, listener_z, rotation, max_distance);
 		}
@@ -560,13 +519,13 @@ class sound_pool {
 		return -1;
 	}
 
-	bool update_sound_1d(int slot, int x) {
+	bool update_sound_1d(int slot, float x) {
 		return update_sound_3d(slot, x, 0, 0);
 	}
-	bool update_sound_2d(int slot, int x, int y) {
+	bool update_sound_2d(int slot, float x, float y) {
 		return update_sound_3d(slot, x, y, 0);
 	}
-	bool update_sound_3d(int slot, int x, int y, int z) {
+	bool update_sound_3d(int slot, float x, float y, float z) {
 		if (verify_slot(slot) == false)
 			return false;
 		items[slot].x = x;
@@ -578,8 +537,8 @@ class sound_pool {
 	bool update_sound_3d(int slot, vector coordinate) {
 		return update_sound_3d(slot, coordinate.x, coordinate.y, coordinate.z);
 	}
-	bool update_sounds_3d(string owner, int x, int y, int z, double rotation = -1) {
-		for (uint slot = 0; slot <= highest_slot; slot++) {
+	bool update_sounds_3d(string owner, float x, float y, float z, double rotation = -1) {
+		for (int slot = 0; slot <= highest_slot; slot++) {
 			if (items[slot].stationary or items[slot].owner.substr(0, owner.length()) != owner)
 				continue;
 			items[slot].x = x;
@@ -604,7 +563,7 @@ class sound_pool {
 	}
 
 	bool set_sounds_rotation(string owner, double rotation, vector pivit) {
-		for (uint slot = 0; slot <= highest_slot; slot++) {
+		for (int slot = 0; slot <= highest_slot; slot++) {
 			if (items[slot].stationary or items[slot].owner.substr(0, owner.length()) != owner)
 				continue;
 			items[slot].theta = rotation;
@@ -615,7 +574,7 @@ class sound_pool {
 	}
 
 	bool set_sounds_amp(string owner, int priority, float amp) {
-		for (uint slot = 0; slot <= highest_slot; slot++) {
+		for (int slot = 0; slot <= highest_slot; slot++) {
 			if (items[slot].owner.substr(0, owner.length()) != owner or items[slot].priority != priority)
 				continue;
 			items[slot].handle.set_fade(-1, amp, 0);
@@ -624,7 +583,7 @@ class sound_pool {
 	}
 
 	bool destroy_sounds(string owner) {
-		for (uint slot = 0; slot <= highest_slot; slot++) {
+		for (int slot = 0; slot <= highest_slot; slot++) {
 			if (items[slot].owner.substr(0, owner.length()) == owner)
 				destroy_sound(slot);
 		}
@@ -692,23 +651,23 @@ class sound_pool {
 
 	// Internal properties.
 
-	int last_listener_x;
-	int last_listener_y;
-	int last_listener_z;
+	float last_listener_x;
+	float last_listener_y;
+	float last_listener_z;
 	double last_listener_rotation;
 	sound_pool_item[] items;
-	uint highest_slot;
+	int highest_slot;
 	int clean_frequency;
 
 	// Internal methods.
 
-	void find_highest_slot(uint limit) {
+	void find_highest_slot(int limit) {
 		/*
 		If the looping parameter is set to true and the sound object is inactive, the sound is still considered to be active as this just means that we are currently out of earshot. A non-looping sound that has finished playing is considered to be dead, and will be cleaned up.
 		*/
 		highest_slot = 0;
 		sound_pool_item@ current;
-		for (uint i = 0; i < limit; i++) {
+		for (int i = 0; i < limit; i++) {
 			@current = @items[i];
 			if (current.looping == false and @current.handle == null)
 				continue;
@@ -725,9 +684,9 @@ class sound_pool {
 		if (items.length() == 0)
 			return;
 		sound_pool_item@ current;
-		uint limit = highest_slot;
+		int limit = highest_slot;
 		bool killed_highest_slot = false;
-		for (uint i = 0; i <= limit; i++) {
+		for (int i = 0; i <= limit; i++) {
 			@current = @items[i];
 			if (current.persistent == true)
 				continue;
@@ -751,7 +710,7 @@ class sound_pool {
 		// This is a security function to perform basic sanity checks.
 		if (slot < 0)
 			return false;
-		if (slot >= items.length())
+		if (slot >= int(items.length()))
 			return false;
 		if (items[slot].persistent == true)
 			return true;

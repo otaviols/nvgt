@@ -1,0 +1,19 @@
+// AI generated tests for generate_custom_token from token_gen.nvgt, which kept only the first letter of each value it picked.
+#include "token_gen.nvgt"
+
+void test_custom_token_words() {
+	string[] words = {"ab", "cd"};
+	string t = generate_custom_token(4, words);
+	assert(t.length() == 8, t); // Was 4 letters, "acac" and the like.
+	for (uint i = 0; i < t.length(); i += 2)
+		assert(words.find(t.substr(i, 2)) > -1, t);
+}
+
+void test_custom_token_characters() {
+	string t = generate_custom_token(10, "abc");
+	assert(t.length() == 10, t);
+	for (uint i = 0; i < t.length(); i++)
+		assert("abc".find(t[i]) > -1, t);
+	assert(generate_custom_token(0, "abc") == "");
+	assert(generate_custom_token(5, "") == "");
+}

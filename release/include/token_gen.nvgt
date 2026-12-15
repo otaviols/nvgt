@@ -29,10 +29,9 @@ string generate_token(int token_length, int mode = TOKEN_CHARACTERS | TOKEN_NUMB
 
 string generate_custom_token(int token_length, const string[] &in values) {
 	if (values.is_empty() || token_length <= 0) return "";
-	string final_token;
-	final_token.resize(token_length);
-	for (uint i = 0; i < token_length; i++)
-		final_token[i] = values[random(0, values.length()-1)];
+	string final_token; // Appended rather than written into token_length slots, since a value can be a whole word.
+	for (int i = 0; i < token_length; i++)
+		final_token += values[random(0, values.length()-1)];
 	return final_token;
 }
 string generate_custom_token(int token_length, const string &in characters) {

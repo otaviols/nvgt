@@ -34,6 +34,8 @@
 #include "sound_nodes.h"
 #include "pack.h"
 #include "datastreams.h"
+#include "timestuff.h" // microticks
+#include "xplatform.h" // running_headless
 #include <miniaudio_wdl_resampler.h>
 #include <atomic>
 #include <condition_variable>
@@ -56,6 +58,8 @@ void wait(int ms);
 // Globals, currently NVGT does not support instanciating multiple miniaudio contexts and NVGT provides a global sound engine.
 static ma_context g_sound_context;
 audio_engine *g_audio_engine = nullptr;
+static audio_engine* g_headless_engine = nullptr; // The default engine as running_headless() made it, which wait() advances.
+static constexpr int HEADLESS_SAMPLE_RATE = 44100;
 mixer* g_audio_mixer = nullptr;
 static std::atomic_flag g_soundsystem_initialized;
 std::atomic<ma_result> g_soundsystem_last_error = MA_SUCCESS;
@@ -107,11 +111,31 @@ bool init_sound() {
 	refresh_audio_devices();
 	// Without a sound device the default engine can't be made. The sound system still works then, and so do engines made with AUDIO_ENGINE_NO_DEVICE; only what needs the default engine fails, with this error (see default_audio_engine).
 	try {
-		g_audio_engine = new_audio_engine(audio_engine::PERCENTAGE_ATTRIBUTES | audio_engine::NO_CLIP);
+		if (running_headless()) g_audio_engine = g_headless_engine = new_audio_engine(audio_engine::PERCENTAGE_ATTRIBUTES | audio_engine::NO_CLIP | audio_engine::NO_DEVICE, HEADLESS_SAMPLE_RATE);
+		else g_audio_engine = new_audio_engine(audio_engine::PERCENTAGE_ATTRIBUTES | audio_engine::NO_CLIP);
 	} catch (std::exception& e) {
 		g_default_engine_error = e.what();
 	}
 	return true;
+}
+// Headless, the default engine has no device pulling its sound, so wait() does: each call mixes as much sound as the clock moved since the last, and throws it away. A sound then plays, moves and ends when the clock says, in real time or in virtual time.
+void advance_headless_sound() {
+	static std::mutex mutex;
+	static uint64_t last = 0, remainder = 0;
+	static float buffer[4096 * 2];
+	std::lock_guard<std::mutex> lock(mutex);
+	if (!g_headless_engine || g_audio_engine != g_headless_engine) return; // A default engine the script set is its own to read.
+	uint64_t now = microticks(false);
+	if (last == 0 || now < last) { last = now; return; }
+	uint64_t frames = (now - last) * HEADLESS_SAMPLE_RATE + remainder;
+	remainder = frames % 1000000;
+	frames /= 1000000;
+	last = now;
+	while (frames > 0) {
+		unsigned long long read = 0, chunk = frames < 4096 ? frames : 4096;
+		if (!g_headless_engine->read(buffer, chunk, &read) || read == 0) break;
+		frames -= read;
+	}
 }
 audio_engine* default_audio_engine() {
 	if (!init_sound()) throw runtime_error("sound system was not initialized");
@@ -126,6 +150,7 @@ void uninit_sound() {
 		g_audio_engine->release();
 		g_audio_engine = nullptr;
 	}
+	g_headless_engine = nullptr;
 }
 
 // audio device enumeration, we'll just maintain a global list of available devices, vectors of ma_device_info structures for the c++ side and CScriptArrays of device names on the Angelscript side. It is important that the data in these arrays is index aligned.
@@ -2162,6 +2187,7 @@ audio_engine* get_sound_default_engine() {
 void set_sound_default_engine(audio_engine* engine) {
 	if (!g_soundsystem_initialized.test()) throw runtime_error("soundsystem not initialized");
 	if (!engine) throw runtime_error("a default audio engine must exist");
+	if (g_audio_engine == g_headless_engine) g_headless_engine = nullptr; // Replaced for good: the script reads its own engine.
 	if (g_audio_engine) g_audio_engine->release();
 	g_audio_engine = engine;
 }

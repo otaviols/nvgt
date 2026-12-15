@@ -31,6 +31,11 @@
 
 using namespace Poco;
 
+// Headless means nobody is in front of the program: a test, a build server. It then shows no window and no dialog, plays to no sound device and says nothing through the screen reader, and otherwise works as it always does. It is read once, so that it can't change after a window or the sound system already exist.
+bool running_headless() {
+	static const bool headless = [] { std::string value = Environment::get("NVGT_HEADLESS", ""); return !value.empty() && value != "0"; }();
+	return headless;
+}
 bool running_on_mobile() {
 	#if defined(__ANDROID__) || defined(__APPLE__) && TARGET_OS_IPHONE
 		return true;
@@ -255,4 +260,5 @@ void RegisterXplatform(asIScriptEngine* engine) {
 	engine->RegisterGlobalFunction(_O("string get_DIRECTORY_APPDATA() property"), asFUNCTION(get_directory_appdata), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("string get_DIRECTORY_TEMP() property"), asFUNCTION(get_directory_temp), asCALL_CDECL);
 	engine->RegisterGlobalFunction("bool get_system_is_mobile() property", asFUNCTION(running_on_mobile), asCALL_CDECL);
+	engine->RegisterGlobalFunction("bool get_system_is_headless() property", asFUNCTION(running_headless), asCALL_CDECL);
 }

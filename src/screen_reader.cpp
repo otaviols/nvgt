@@ -19,6 +19,7 @@
 #include <Poco/Mutex.h>
 #include <prism.h>
 #include "tts.h"
+#include "xplatform.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <tlhelp32.h>
@@ -92,6 +93,7 @@ static PrismBackend* select_screen_reader() {
 }
 
 static PrismBackend* get_screen_reader() {
+	if (running_headless()) return nullptr; // Nobody is listening, and the user's own screen reader must not speak for a test.
 	if (!g_prism) {
 		PrismConfig config = prism_config_init();
 		config.availability_callback = screen_reader_availability_changed;

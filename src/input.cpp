@@ -86,6 +86,7 @@ void InputInit() {
 	memset(g_KeysForced, 0, SDL_SCANCODE_COUNT);
 	memset(g_KeysReleased, 0, SDL_SCANCODE_COUNT);
 	// Initialize video and joystick/gamepad if not already initialized
+	if (running_headless()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen,dummy"); // Windows that are never shown and need no display, so a test neither steals the user's focus nor needs one.
 	SDL_Init(SDL_INIT_VIDEO);
 	g_KeysDown = SDL_GetKeyboardState(&g_KeysDownArrayLen);
 }

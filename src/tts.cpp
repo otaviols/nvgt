@@ -181,7 +181,8 @@ bool tts_voice::speak(const string &text, bool interrupt) {
 		}
 		datablock->free();
 		return schedule(s, interrupt);
-	} else return voice->engine->speak(text, interrupt, false);
+	} else if (running_headless()) return true; // This voice speaks through the system, which a headless program doesn't use.
+	else return voice->engine->speak(text, interrupt, false);
 }
 bool tts_voice::speak_to_file(const string &filename, const string &text) {
 	tts_audio_data* datablock;
@@ -226,7 +227,8 @@ bool tts_voice::speak_wait(const string &text, bool interrupt) {
 		if (!speak(text, interrupt)) return false;
 		while (get_speaking()) wait(10);
 		return true;
-	} else return voice->engine->speak(text, interrupt, true);
+	} else if (running_headless()) return true;
+	else return voice->engine->speak(text, interrupt, true);
 }
 sound *tts_voice::speak_to_sound(const string &text) {
 	if (!get_sound_default_engine()) return nullptr; // No sound device to make the sound on.

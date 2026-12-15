@@ -65,7 +65,7 @@ class checkbox_field: input_field {
 	}
 	bool configure() {
 		this.control_id = this.parent.main_form.create_checkbox(this.label, this.default_value);
-		return true;
+		return this.control_id > -1;
 	}
 	bool set_value(dictionary@d) {
 		d.set(this.name, this.parent.main_form.is_checked(this.control_id));
@@ -83,11 +83,10 @@ class choice_input_field: input_field {
 	}
 	bool configure() {
 		this.control_id = this.parent.main_form.create_list(this.label, 0, false, false);
+		if (this.control_id < 0) return false;
 		for (uint i = 0; i < this.choices.length(); i += 1) {
-			if (!this.parent.main_form.add_list_item(this.control_id, this.choices[i])) {
-				break;
+			if (!this.parent.main_form.add_list_item(this.control_id, this.choices[i]))
 				return false;
-			}
 		}
 		return true;
 	}
@@ -122,6 +121,7 @@ class text_field: input_field {
 	}
 	bool configure() {
 		this.control_id = this.parent.main_form.create_input_box(this.label, this.default_value, (this.secure ? "*" : ""), this.max_length, this.readonly, this.multiline);
+		if (this.control_id < 0) return false;
 		if (!this.disallowed_chars.empty()) {
 			if (!this.parent.main_form.set_disallowed_chars(this.control_id, this.disallowed_chars, this.only_use_disallowed_chars, this.char_disallowed_description))
 				return false;
@@ -137,7 +137,7 @@ class text_field: input_field {
 	}
 	bool is_valid_text() {
 		string text = this.parent.main_form.get_text(this.control_id);
-		if (text.empty() or (this.min_length > 0 and text.length() < this.min_length)) return false;
+		if (text.empty() or (this.min_length > 0 and text.length() < uint(this.min_length))) return false;
 		return true;
 	}
 }

@@ -1,0 +1,16 @@
+// AI generated tests for input_forms.nvgt when its audio_form runs out of controls: the form used to come up without its ok button, so it could never be submitted.
+#include "input_forms.nvgt"
+
+void test_input_form_too_many_fields() {
+	input_form f("too many");
+	for (int i = 0; i < 60; i++) f.add_checkbox_field("c" + i, "c" + i);
+	dictionary@ r = f.monitor();
+	assert(@r != null and r.get_size() == 0); // Fails at once instead of waiting forever.
+}
+
+void test_input_form_choice_field() {
+	input_form f("one");
+	f.add_choice_field("x", "x", {"a", "b"});
+	assert(@f.monitor() == null); // Waiting for the user, as it should.
+	assert(f.ok_btn > -1);
+}

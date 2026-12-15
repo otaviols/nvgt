@@ -1,0 +1,22 @@
+// AI generated tests for sound on a machine without a sound device, where the default engine can't be made. Making a sound then left the engine null and crashed the process at the next sound, and even an AUDIO_ENGINE_NO_DEVICE engine failed when it was the first sound use. On a machine with a sound device these have nothing to check.
+
+void test_sound_without_device_throws() {
+	if (@sound_default_engine != null) return;
+	bool threw = false;
+	try {
+		sound s;
+	} catch {
+		threw = true;
+	}
+	assert(threw, "a sound needs the default engine, and there is none");
+	assert(@sound_play("data/audio/one.ogg") == null);
+}
+
+void test_sound_without_device_no_device_engine() {
+	if (@sound_default_engine != null) return;
+	audio_engine e(AUDIO_ENGINE_NO_DEVICE, 44100, 2);
+	@sound_default_engine = e;
+	sound s;
+	assert(s.load("data/audio/one.ogg"));
+	assert(s.play());
+}

@@ -2,6 +2,7 @@
 #include "number_speaker.nvgt"
 
 void test_number_speaker_drops_fraction() {
+	if (@sound_default_engine == null) @sound_default_engine = audio_engine(AUDIO_ENGINE_NO_DEVICE, 44100, 2); // A machine without a sound device.
 	number_speaker n;
 	n.prepend = "data/audio/";
 	n.append = ".ogg";

@@ -153,7 +153,7 @@ int tone_synth::get_channels() {
 	return el_tonar_get_channels(gen);
 }
 sound* tone_synth::generate_sound() {
-init_sound();
+	audio_engine* engine = default_audio_engine(); // Before the buffer, which a throw here would leak.
 	int size = el_tonar_output_buffer_size(gen);
 	if (size <= 0) return nullptr;
 	char* buffer = new char[size];
@@ -162,7 +162,7 @@ init_sound();
 		delete[] buffer;
 		return nullptr;
 	}
-	sound *s = g_audio_engine->new_sound();
+	sound *s = engine->new_sound();
 	if (!s) {
 		delete[] buffer;
 		return nullptr;

@@ -1,6 +1,6 @@
 // Usually you won't need this, and I plan to link these into the engine's hardcode later. Linking global constants is disgusting in angelscript though, so for now include this if you need to call the script_module::set_access_mask function to execute a script.
 
-enum NVGT_SUBSYSTEM {
+enum NVGT_SUBSYSTEM : uint { // Unsigned like the engine's masks, which set_access_mask takes; the top bit and the all-bits value don't fit an int.
 	NVGT_SUBSYSTEM_GENERAL = 0x01,
 	NVGT_SUBSYSTEM_FS = 0x02,
 	NVGT_SUBSYSTEM_DATA = 0x04,

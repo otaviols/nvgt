@@ -1,0 +1,10 @@
+// AI generated tests for nvgt_subsystems.nvgt, whose masks have to keep the engine's unsigned values.
+#include "nvgt_subsystems.nvgt"
+
+void test_nvgt_subsystem_masks() {
+	uint everything = NVGT_SUBSYSTEM_EVERYTHING;
+	assert(everything == 0xffffffff);
+	uint unclassified = NVGT_SUBSYSTEM_UNCLASSIFIED;
+	assert(unclassified == 0x80000000);
+	assert(NVGT_SUBSYSTEM_SCRIPTING_SANDBOX == (NVGT_SUBSYSTEM_GENERAL | NVGT_SUBSYSTEM_DATA | NVGT_SUBSYSTEM_DATETIME));
+}

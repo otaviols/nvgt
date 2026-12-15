@@ -1816,7 +1816,10 @@ class audio_form {
 			form_error = form_error_invalid_control;
 			return false;
 		}
-		c_form[control_index].edit_silent(new_text, position, edit_mode);
+		if (position < 0 or !c_form[control_index].edit_silent(new_text, position, edit_mode)) {
+			form_error = form_error_invalid_value; // A position outside the text, or a result longer than the control allows.
+			return false;
+		}
 		return true;
 	}
 	int get_line_number(int control_index) {

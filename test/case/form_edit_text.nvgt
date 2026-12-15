@@ -1,0 +1,20 @@
+// AI generated tests for audio_form::edit_text, which accepted negative positions (appending, or throwing "Out of range" in the default mode) and returned true even when the edit was refused.
+#include "form.nvgt"
+
+void test_form_edit_text() {
+	audio_form f;
+	f.create_window("edit", false, true);
+	int c = f.create_input_box("text", "hello");
+	assert(!f.edit_text(c, "XY", -1)); // Threw "Out of range" in the default trim mode.
+	assert(!f.edit_text(c, "XY", -2, edit_mode_replace)); // Appended "XY".
+	assert(f.get_text(c) == "hello");
+	assert(!f.edit_text(c, "XY", 5)); // Past the text: refused, and now reported.
+	assert(f.get_last_error() == form_error_invalid_value);
+	assert(f.edit_text(c, "XY", 1, edit_mode_replace));
+	assert(f.get_text(c) == "hXY");
+	assert(f.edit_text(c, "ab", 0)); // Trim mode overwrites in place.
+	assert(f.get_text(c) == "abY");
+	int limited = f.create_input_box("limited", "abc", "", 4);
+	assert(!f.edit_text(limited, "abcdef", 0, edit_mode_replace)); // Longer than the control allows.
+	assert(f.get_text(limited) == "abc");
+}

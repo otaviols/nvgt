@@ -54,8 +54,9 @@ jobs:
         args=(-v -n)
         for t in $TESTS; do args+=("-t$t"); done
         cd test
-        if [ "$RUNNER_OS" = "Windows" ]; then nvgt=../release/nvgt.exe; run=(); else nvgt=../release/nvgt; run=(xvfb-run -a); fi
-        "${run[@]}" "$nvgt" tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
+        # Windows runs as a game would on a machine with no sound device; Linux runs headless, which needs no display server.
+        if [ "$RUNNER_OS" = "Windows" ]; then nvgt=../release/nvgt.exe; else nvgt=../release/nvgt; export NVGT_HEADLESS=1; fi
+        "$nvgt" tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
         grep -q "tests passed successfully" ../test_output.txt
     - uses: actions/upload-artifact@v7
       if: always()

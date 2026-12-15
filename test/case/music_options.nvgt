@@ -1,0 +1,26 @@
+// AI generated tests for the music_track options of music.nvgt that are given in seconds, which were truncated to whole milliseconds and, for startpos, scaled by 1000 twice.
+#include "music.nvgt"
+
+void test_music_option_units() {
+	music_track t("startpos=0"); // A string that starts with an option has no filename, so nothing is loaded.
+	assert(t.set_option("repeat", "0.251"));
+	assert(t.repeat_point == 251); // Was 250: 0.251 * 1000 is just under 251 in floating point.
+	assert(t.set_option("predelay", "1.5"));
+	assert(t.predelay == 1500);
+	assert(t.set_option("switch_predelay", "0.02"));
+	assert(t.switch_predelay == 20);
+	assert(t.set_option("intro_end", "4.681"));
+	assert(t.intro_end == 4681);
+	assert(t.set_option("startpos", "0.5"));
+	assert(t.start_position == 500);
+	assert(t.set_option("f", "300"));
+	assert(t.start_fade_ms == 300);
+	assert(t.set_option("repeat_f", "120"));
+	assert(t.repeat_fade_ms == 120);
+}
+
+void test_music_startpos_seeks() {
+	music_track t("data/audio/yfs.ogg; startpos=0.5");
+	assert(t.track.active, "the track should load, error " + SOUNDSYSTEM_LAST_ERROR);
+	assert(t.track.position >= 490 and t.track.position <= 510, "position " + t.track.position); // Was 0: the seek asked for 500 seconds.
+}

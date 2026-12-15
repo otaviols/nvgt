@@ -169,6 +169,7 @@ bool tts_voice::speak(const string &text, bool interrupt) {
 	voice_info *voice = get_voice_info(current_voice_index);
 	if (!voice) return false;
 	if (voice->engine->get_pcm_generation_state() == PCM_PREFERRED) {
+		if (!get_sound_default_engine()) return false; // No sound device to speak through.
 		tts_audio_data* datablock = nullptr;
 		void *trimmed_data = speak_to_pcm(text, &datablock);
 		if (!trimmed_data || !datablock) return false;
@@ -228,6 +229,7 @@ bool tts_voice::speak_wait(const string &text, bool interrupt) {
 	} else return voice->engine->speak(text, interrupt, true);
 }
 sound *tts_voice::speak_to_sound(const string &text) {
+	if (!get_sound_default_engine()) return nullptr; // No sound device to make the sound on.
 	tts_audio_data* datablock;
 	void *trimmed_data = speak_to_pcm(text, &datablock);
 	if (!trimmed_data || !datablock) return nullptr;

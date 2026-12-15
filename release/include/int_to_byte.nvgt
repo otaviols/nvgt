@@ -24,7 +24,7 @@ string int_to_byte(int the_int, uint8 endian = int_to_byte_little_endian, int co
 			bin += ascii_to_character(char);
 	}
 	// if we are compressing and the length of the final string is less than the length we are attempting to compress to, we pad the start of the string with nulls.
-	while (bin.length() < compress)
+	while (int(bin.length()) < compress)
 		bin = "\0" + bin;
 	//if we are using little endian, we have to reverse the final string.
 	if (endian == int_to_byte_little_endian)

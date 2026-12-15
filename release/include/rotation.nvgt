@@ -108,14 +108,13 @@ shared double degree_limit(double deg) {
 }
 string dir_to_string(int direction, bool more_detail = true) {
 	direction %= 360;
-	if (more_detail) {
-		double div = direction / 22.5;
-		if (div % 2 == 0)
-			return detailed_rotation_directions[div];
-		else
-			return detailed_rotation_directions[(div - div % 2) + 1];
-	} else
-		return rotation_directions[floor(direction / 45)];
+	if (direction < 0)
+		direction += 360; // The remainder keeps the sign, and -10 has to be named like 350.
+	int sector = direction / 45;
+	if (!more_detail)
+		return rotation_directions[sector];
+	// An exact multiple of 45 is named directly; anything else gets the in-between name that follows it.
+	return detailed_rotation_directions[sector * 2 + (direction % 45 == 0 ? 0 : 1)];
 }
 shared double get_1d_distance(double x1, double x2) {
 	return abs(x1 - x2);

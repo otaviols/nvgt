@@ -1,0 +1,25 @@
+// AI generated tests for dir_to_string from rotation.nvgt, which named negative angles from the wrong side unless they were multiples of 45.
+#include "rotation.nvgt"
+
+void test_dir_to_string_detailed() {
+	assert(dir_to_string(0) == "north");
+	assert(dir_to_string(45) == "northeast");
+	assert(dir_to_string(10) == "north - northeast"); // Anything between two of the eight directions takes the in-between name that follows the lower one.
+	assert(dir_to_string(80) == "east - northeast");
+	assert(dir_to_string(359) == "north - northwest");
+	assert(dir_to_string(450) == "east");
+}
+
+void test_dir_to_string_simple() {
+	assert(dir_to_string(0, false) == "north");
+	assert(dir_to_string(44, false) == "north");
+	assert(dir_to_string(315, false) == "northwest");
+	assert(dir_to_string(359, false) == "northwest");
+}
+
+void test_dir_to_string_negative() {
+	assert(dir_to_string(-90) == "west");
+	assert(dir_to_string(-10) == "north - northwest"); // Was "north - northeast".
+	assert(dir_to_string(-100) == "west - southwest"); // Was "west - northwest".
+	assert(dir_to_string(-10, false) == "northwest"); // Was "north".
+}

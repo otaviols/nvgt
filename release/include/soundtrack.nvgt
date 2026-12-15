@@ -15,6 +15,7 @@ int attack;
 int release;
 int transpose;
 tone_synth synth;
+double channel_ms; // Where the current channel is in exact time; the synth only takes whole milliseconds.
 string channel_input;
 int channel_count;
 
@@ -34,6 +35,7 @@ release = 1;
 transpose = 0;
 channel_count++;
 synth.seek(0);
+channel_ms = 0;
 uint cursor = process_commands(commands, 0);
 if(cursor < commands.length()) {
 signal_error("End of string expected", cursor);
@@ -140,7 +142,7 @@ signal_error("Length " + pause_length + " is invalid. Valid lengths are 1-64", n
 }
 double beats = 4.0 / pause_length;
 double ms = (60000.0 / tempo) * beats;
-synth.rest_ms(ms);
+advance(ms);
 return cursor;
 }
 
@@ -178,10 +180,17 @@ synth.volume = volume - 100;
 synth.set_edge_fades(attack*10, release*10);
 synth.note_transpose = transpose;
 bool tied = cursor < channel_input.length() && channel_input[cursor] == "&";
-synth.note_ms(to_generate, tied? ms : ms*quantization/8.0);
-synth.rest_ms(ms);
+synth.note_ms(to_generate, int(round(tied? ms : ms*quantization/8.0, 0)));
+advance(ms);
 if(tied) cursor++;
 return cursor;
+}
+
+// Rounds the channel's position rather than each length, so the error of many short notes doesn't add up and drift this channel away from the others.
+void advance(double ms) {
+double target = channel_ms + ms;
+synth.rest_ms(int(round(target, 0)) - int(round(channel_ms, 0)));
+channel_ms = target;
 }
 
 void signal_error(string message, uint cursor) {
@@ -258,7 +267,7 @@ digits += channel_input[cursor++];
 if(digits.length() > 3) {
 signal_error("Number too long; please restrict to three decimal digits", saved_cursor);
 }
-number = string_to_number(digits);
+number = parse_int(digits);
 return cursor;
 }
 

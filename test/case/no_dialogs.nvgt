@@ -1,0 +1,12 @@
+// AI generated tests for NVGT_NO_DIALOGS, which prints dialogs to stderr instead of opening them. Without it, each call below waits for someone to close a dialog.
+
+void test_no_dialogs() {
+	string before = read_environment_variable("NVGT_NO_DIALOGS");
+	write_environment_variable("NVGT_NO_DIALOGS", "1");
+	assert(alert("no dialogs", "alert") == 0);
+	assert(question("no dialogs", "question", true) == 0);
+	assert(message_box("no dialogs", "message box", {"`one", "two"}) == 0);
+	assert(info_box("no dialogs", "info box", "a value"));
+	assert(input_box("no dialogs", "input box", "default") == "");
+	write_environment_variable("NVGT_NO_DIALOGS", before);
+}

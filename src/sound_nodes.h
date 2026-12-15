@@ -25,7 +25,7 @@ protected:
 public:
 	audio_node_impl(ma_node_base *node, audio_engine *engine) : audio_node(), node(node), engine(engine), refcount(1) {
 		if (!init_sound()) throw std::runtime_error("sound system was not initialized");
-		if (!engine) this->engine = g_audio_engine;
+		if (!engine) this->engine = default_audio_engine();
 		if (dynamic_cast<audio_node_impl*>(this->engine) != this) this->engine->duplicate();
 	}
 	~audio_node_impl() {

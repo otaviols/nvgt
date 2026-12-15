@@ -65,6 +65,7 @@ static size_t g_pack_protocol_slot = 0;
 static size_t g_memory_protocol_slot = 0;
 static size_t g_netstream_protocol_slot = 0;
 static std::vector<ma_decoding_backend_vtable *> g_decoders;
+static std::string g_default_engine_error; // Why init_sound could not make the default engine, if it couldn't.
 bool add_decoder(ma_decoding_backend_vtable *vtable) {
 	try {
 		g_decoders.push_back(vtable);
@@ -102,8 +103,18 @@ bool init_sound() {
 	add_decoder(ma_decoding_backend_libopus);
 	g_soundsystem_initialized.test_and_set();
 	refresh_audio_devices();
-	g_audio_engine = new_audio_engine(audio_engine::PERCENTAGE_ATTRIBUTES | audio_engine::NO_CLIP);
+	// Without a sound device the default engine can't be made. The sound system still works then, and so do engines made with AUDIO_ENGINE_NO_DEVICE; only what needs the default engine fails, with this error (see default_audio_engine).
+	try {
+		g_audio_engine = new_audio_engine(audio_engine::PERCENTAGE_ATTRIBUTES | audio_engine::NO_CLIP);
+	} catch (std::exception& e) {
+		g_default_engine_error = e.what();
+	}
 	return true;
+}
+audio_engine* default_audio_engine() {
+	if (!init_sound()) throw runtime_error("sound system was not initialized");
+	if (!g_audio_engine) throw runtime_error(g_default_engine_error);
+	return g_audio_engine;
 }
 void uninit_sound() {
 	if (!g_soundsystem_initialized.test())
@@ -2055,45 +2066,41 @@ public:
 	void set_volume(float volume) override { if (capture_device) g_soundsystem_last_error = ma_device_set_master_volume_db(&*capture_device, volume); }
 	float get_volume() const override { float result; return capture_device && (g_soundsystem_last_error = ma_device_get_master_volume_db(&*capture_device, &result)) == MA_SUCCESS? result : 0; }
 };
-microphone* microphone::create(int device, audio_engine* engine) { return new microphone_impl(engine, device); }
+microphone* microphone::create(int device, audio_engine* engine) { return new microphone_impl(engine ? engine : default_audio_engine(), device); }
 
 audio_engine *new_audio_engine(int flags, int sample_rate, int channels) { return new audio_engine_impl(flags, sample_rate, channels); }
 mixer *new_mixer(audio_engine *engine) { return new mixer_impl(engine); }
 sound *new_sound(audio_engine *engine) { return new sound_impl(engine); }
 mixer *new_global_mixer() {
-	init_sound();
-	return new mixer_impl(g_audio_engine);
+	return new mixer_impl(default_audio_engine());
 }
 sound *new_global_sound() {
-	init_sound();
-	sound* s = new sound_impl(g_audio_engine);
+	sound* s = new sound_impl(default_audio_engine());
 	if (!s) return nullptr;
 	if (g_audio_mixer) s->set_mixer(g_audio_mixer);
 	return s;
 }
 int get_sound_output_device() {
-	init_sound();
-	return g_audio_engine->get_device();
+	return default_audio_engine()->get_device();
 }
 void set_sound_output_device(int device) {
-	init_sound();
-	g_audio_engine->set_device(device);
+	default_audio_engine()->set_device(device);
 }
 sound* sound_play(const string& path, const vector3& position, float volume, float pan, float pitch, mixer* mix, const pack_interface* pack_file, bool autoplay) {
-	if (!init_sound()) return nullptr;
+	if (!init_sound() || !g_audio_engine) return nullptr;
 	return g_audio_engine->play(path, position, volume, pan, pitch, mix, pack_file, autoplay);
 }
 vector3* sound_get_listener_position(unsigned int listener_index = 0) {
-	if (!init_sound()) return new_vec3();
+	if (!init_sound() || !g_audio_engine) return new_vec3();
 	return new_vec3(g_audio_engine->get_listener_position(listener_index));
 }
 bool sound_set_listener_position(float x, float y, float z, unsigned int listener_index = 0) {
-	if (!init_sound()) return false;
+	if (!init_sound() || !g_audio_engine) return false;
 	g_audio_engine->set_listener_position(listener_index, x, y, z);
 	return true;
 }
 bool sound_set_listener_position_vector(const vector3& position, unsigned int listener_index = 0) {
-	if (!init_sound()) return false;
+	if (!init_sound() || !g_audio_engine) return false;
 	g_audio_engine->set_listener_position_vector(listener_index, position);
 	return true;
 }
@@ -2130,14 +2137,14 @@ string get_soundsystem_last_error_text() {
 	return msg? msg : "";
 }
 void set_sound_master_volume(float db) {
-	if (!init_sound())
+	if (!init_sound() || !g_audio_engine)
 		return;
 	if (db > 0 || db < -100)
 		return;
 	ma_engine_set_volume(g_audio_engine->get_ma_engine(), ma_volume_db_to_linear(db));
 }
 float get_sound_master_volume() {
-	if (!init_sound())
+	if (!init_sound() || !g_audio_engine)
 		return 0;
 	return ma_volume_linear_to_db(ma_engine_get_volume(g_audio_engine->get_ma_engine()));
 }

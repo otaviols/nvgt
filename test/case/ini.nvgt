@@ -32,3 +32,11 @@ void test_ini() {
 	assert(retrieved_strings[1] == "how ya doing?");
 	assert(retrieved_strings[2] == "I hope this works!");
 }
+// AI generated: identifiers may hold single spaces but not backslashes, which the parser would read back as escapes.
+void test_ini_identifier_characters() {
+	ini f;
+	assert(f.create_section("two words"));
+	assert(!f.create_section("back\\slash"));
+	assert(!f.create_section("\\leading"));
+	assert(!f.create_section("two  spaces"));
+}

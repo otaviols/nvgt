@@ -1,0 +1,25 @@
+// AI generated tests for audio_form with more controls than the 50 (in practice 51) it used to allow, after which create_* returned -1 and the control silently did not exist.
+#include "form.nvgt"
+
+void test_form_many_controls() {
+	audio_form f;
+	f.create_window("many", false, true);
+	for (int i = 0; i < 300; i++) {
+		int c;
+		switch (i % 5) {
+			case 0: c = f.create_input_box("input " + i, "text " + i); break;
+			case 1: c = f.create_checkbox("check " + i, i % 2 == 0); break;
+			case 2: c = f.create_list("list " + i); break;
+			case 3: c = f.create_slider("slider " + i, 10, 0, 20); break;
+			default: c = f.create_button("button " + i); break;
+		}
+		assert(c == i, "control " + i + " got index " + c + ", error " + f.get_last_error());
+	}
+	assert(f.get_text(295) == "text 295");
+	assert(f.add_list_item(297, "item"));
+	assert(f.get_slider(298) == 10);
+	assert(f.focus(299));
+	assert(f.get_current_focus() == 299);
+	assert(f.delete_control(150));
+	assert(f.create_button("ok", true) == 300); // Deleting doesn't free an index; a new control still gets the next one.
+}

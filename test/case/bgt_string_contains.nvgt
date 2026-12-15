@@ -1,0 +1,10 @@
+// AI generated tests for string_contains from bgt_compat.nvgt, which finds the nth occurrence rather than searching from an offset.
+#include "bgt_compat.nvgt"
+
+void test_bgt_string_contains_occurrences() {
+	assert(string_contains("a,b,c", ",", 1) == 1);
+	assert(string_contains("a,b,c", ",", 2) == 3);
+	assert(string_contains("a,b,c", ",", 3) == -1);
+	assert(string_contains("a,b,c", ",", 0) == -1);
+	assert(string_contains("a,b,c", ",", -1) == -1);
+}

@@ -1,0 +1,18 @@
+// AI generated tests for soundtrack.nvgt, whose channels drifted apart because every note's length was truncated to whole milliseconds on its own.
+#include "soundtrack.nvgt"
+
+int soundtrack_test_length(const string&in channel) {
+	soundtrack t;
+	t.add_channel(channel);
+	return t.synth.length_ms;
+}
+
+void test_soundtrack_short_notes_keep_time() {
+	string sixteenths = "t130l16";
+	for (int i = 0; i < 64; i++) sixteenths += "C";
+	int whole = soundtrack_test_length("t130l1CCCC");
+	int quick = soundtrack_test_length(sixteenths);
+	// Four bars at 130 BPM are 7384.6 ms whichever notes fill them. The sixteenths came out 24 ms short.
+	assert(abs(whole - quick) <= 1, "whole notes " + whole + ", sixteenths " + quick);
+	assert(abs(quick - 7384) <= 1, "sixteenths " + quick);
+}

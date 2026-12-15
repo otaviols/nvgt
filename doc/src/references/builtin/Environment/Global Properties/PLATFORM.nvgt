@@ -1,6 +1,9 @@
 /**
 	This property returns a string containing the current platform, such as "Windows NT".
 	const string PLATFORM;
+	## Remarks:
+		This is the name the operating system gives itself, read while the program runs: "Windows NT" on Windows, "Linux" on Linux and also on Android, and "Darwin" on both macOS and iOS. So `PLATFORM == "Android"` is never true.
+		To tell Android from Linux, check whether the `OS` property is `OS_ANDROID`; to tell iOS from macOS, use `system_is_mobile`, which is true on Android and iOS.
 */
 
 // example:

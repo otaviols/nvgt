@@ -171,6 +171,10 @@ For more information on these properties, the [Angelscript custom options docume
 * require_enum_scope: access to enum values requires prepending the enum name as in enumname::enumval instead of just enumval
 * use_character_literals: cause single quoted one-character string literals to return an integer with that character's codepoint value
 
+## Environment variables
+A few options are read from environment variables, which suit automated runs such as a build server or a test runner, where setting a variable once covers every program that is started.
+* NVGT_NO_DIALOGS: when set to any non-empty value, NVGT never opens a dialog box. The title and text of `alert`, `question`, `message_box`, `info_box` and `input_box`, and of the error shown when a script ends with an unhandled exception, are printed to stderr instead. `alert`, `question` and `message_box` then return 0, as if no button was pressed, and `input_box` returns an empty string, as if it was cancelled. This covers what `-Q` and the console build of NVGT do not: a script's own dialogs, windowed builds such as nvgtw, and compiled games, which would otherwise wait for someone to close the dialog.
+
 ## `#pragma` directives
 In a few cases, it is also possible to configure some aspects of NVGT's behavior directly from within nvgt scripts themselves using the `#pragma` preprocessor directive.
 

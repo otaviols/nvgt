@@ -213,6 +213,10 @@ void next_keyboard_layout() {
 	#endif
 }
 std::string input_box(const std::string& title, const std::string& text, const std::string& default_value) {
+	if (dialog_to_stderr(title, text)) {
+		g_LastError = -12; // As if cancelled: nobody is there to type.
+		return "";
+	}
 	#ifdef _WIN32
 	std::wstring titleU, textU, defaultU;
 	Poco::UnicodeConverter::convert(title, titleU);

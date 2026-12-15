@@ -1,0 +1,54 @@
+// AI generated tests for virtual_time, under which every clock reads a virtual one and wait() advances it instead of sleeping.
+
+// Real time, which virtual_time doesn't change, to show that nothing actually waited.
+double real_seconds() {
+	return double(SYSTEM_PERFORMANCE_COUNTER) / SYSTEM_PERFORMANCE_FREQUENCY;
+}
+
+void test_virtual_time_wait() {
+	double real_start = real_seconds();
+	virtual_time = true;
+	uint64 start = ticks(), micro_start = microticks(), nano_start = nanoticks(), secure_start = secure_ticks();
+	timer plain(false), secure(true);
+	wait(60000);
+	assert(ticks() - start == 60000);
+	assert(microticks() - micro_start == 60000000);
+	assert(nanoticks() - nano_start == 60000000000);
+	assert(secure_ticks() - secure_start == 60000);
+	assert(plain.elapsed == 60000);
+	assert(secure.elapsed == 60000);
+	virtual_time = false;
+	assert(real_seconds() - real_start < 1, "a minute of virtual time took " + (real_seconds() - real_start) + " real seconds");
+}
+
+int fired_at = -1;
+uint record_fire(string id, string data) {
+	fired_at = ticks();
+	return 0;
+}
+void test_virtual_time_timer_queue() {
+	virtual_time = true;
+	timer_queue q;
+	uint64 start = ticks();
+	q.set("t", record_fire, 5000);
+	while (fired_at < 0 and ticks() - start < 10000) {
+		q.loop();
+		wait(5);
+	}
+	virtual_time = false;
+	assert(fired_at >= 0, "the timer never fired");
+	assert(fired_at - start >= 5000 and fired_at - start < 5100, "fired after " + (fired_at - start) + " ms");
+}
+
+void test_virtual_time_never_goes_back() {
+	timer t(false), secure(true);
+	uint64 before = ticks();
+	virtual_time = true;
+	wait(10000);
+	virtual_time = false;
+	assert(ticks() >= before + 10000);
+	assert(t.elapsed >= 10000 and t.elapsed < 11000, "elapsed " + t.elapsed);
+	assert(secure.elapsed >= 10000 and secure.elapsed < 11000, "secure elapsed " + secure.elapsed);
+	wait(20); // Real time again.
+	assert(t.elapsed >= 10020);
+}

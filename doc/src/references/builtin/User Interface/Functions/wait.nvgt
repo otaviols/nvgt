@@ -8,6 +8,7 @@
 		On the main thread, it performs other essential tasks, such as incremental garbage collection, internal event processing, and refreshing the window.
 		It is strongly advised to always put `wait(5);` in your main loops. This prevents your game from hogging the CPU, and also makes sure that the window remains responsive and has been updated with the latest input events from the user.
 		Please note that, due to low-level operating system scheduling behaviors, the millisecond parameter is not an exact value, but rather a guaranteed minimum. This is even more important to remember when calling from the main thread given the additional tasks performed. It should therefore never be used as a time marker where accuracy is required.
+		When `virtual_time` is on, this function doesn't sleep on the thread that turned it on: it advances the virtual clock by the given number of milliseconds and returns at once, still doing the main thread's tasks.
 */
 
 // Example:

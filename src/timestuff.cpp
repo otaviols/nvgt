@@ -30,6 +30,8 @@
 #include <fstream>
 #include <iostream>
 #include <string> 
+#include <atomic>
+#include <thread.h>
 #include "nvgt.h"
 #include "pocostuff.h"  // angelscript_refcounted
 #include "scriptstuff.h"
@@ -256,15 +258,54 @@ int get_time_second() {
 	return g_time_values.second();
 }
 
+// Virtual time: while it is on, wait() on the thread that turned it on advances g_virtual_elapsed instead of sleeping, and every clock below reads what it read when virtual time was turned on plus that advance. Code that waits for time to pass then runs as fast as it can and sees the same times it would have seen, which is what tests need.
+// Each clock goes on from its own reading when virtual time is turned on or off, so a timer that measures across the switch never sees time go back or jump.
+struct nvgt_clock {
+	uint64_t (*raw)(); // The system's reading.
+	uint64_t units_per_microsecond;
+	std::atomic<int64_t> offset = 0; // Added to the system's reading: the time virtual time added, after it is turned off.
+	std::atomic<uint64_t> base = 0; // The reading when virtual time was turned on.
+	nvgt_clock(uint64_t (*raw)(), uint64_t units_per_microsecond) : raw(raw), units_per_microsecond(units_per_microsecond) {}
+};
+static std::atomic<bool> g_virtual_time = false;
+static std::atomic<uint64_t> g_virtual_elapsed = 0; // Microseconds advanced since virtual time was turned on.
+static std::atomic<thread_id_t> g_virtual_time_thread = nullptr;
+static nvgt_clock g_plain_clock([]() -> uint64_t { return g_clock.elapsed(); }, 1), g_secure_reading([]() -> uint64_t { return g_secure_clock.elapsed(); }, 1), g_nano_clock(SDL_GetTicksNS, 1000);
+static uint64_t read_clock(const nvgt_clock& c) {
+	if (g_virtual_time) return c.base + g_virtual_elapsed * c.units_per_microsecond;
+	return c.raw() + c.offset;
+}
 bool speedhack_protection = true;
-uint64_t secure_ticks() {
-	return g_secure_clock.elapsed() / Timespan::MILLISECONDS;
+uint64_t microticks(bool secure) {
+	return read_clock(secure ? g_secure_reading : g_plain_clock);
 }
 uint64_t ticks(bool secure) {
-	return (!secure ? g_clock.elapsed() : g_secure_clock.elapsed()) / Timespan::MILLISECONDS;
+	return microticks(secure) / Timespan::MILLISECONDS;
 }
-uint64_t microticks(bool secure) {
-	return !secure ? g_clock.elapsed() : g_secure_clock.elapsed();
+uint64_t secure_ticks() {
+	return ticks(true);
+}
+uint64_t nanoticks() {
+	return read_clock(g_nano_clock);
+}
+bool get_virtual_time() { return g_virtual_time; }
+void set_virtual_time(bool on) {
+	if (on == g_virtual_time) return;
+	nvgt_clock* clocks[] = {&g_plain_clock, &g_secure_reading, &g_nano_clock};
+	if (on) {
+		for (nvgt_clock* c : clocks) c->base = read_clock(*c);
+		g_virtual_elapsed = 0;
+		g_virtual_time_thread = thread_current_thread_id();
+		g_virtual_time = true;
+	} else {
+		for (nvgt_clock* c : clocks) c->offset = int64_t(read_clock(*c)) - int64_t(c->raw());
+		g_virtual_time = false;
+	}
+}
+bool virtual_time_wait(int ms) {
+	if (!g_virtual_time || thread_current_thread_id() != g_virtual_time_thread) return false;
+	if (ms > 0) g_virtual_elapsed += uint64_t(ms) * Timespan::MILLISECONDS;
+	return true;
 }
 
 // timer class
@@ -612,7 +653,9 @@ void RegisterScriptTimestuffCore(asIScriptEngine *engine) {
 	engine->RegisterGlobalFunction(_O("uint64 ticks(bool secure = false)"), asFUNCTION(ticks), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("uint64 secure_ticks()"), asFUNCTION(secure_ticks), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("uint64 microticks(bool secure = false)"), asFUNCTION(microticks), asCALL_CDECL);
-	engine->RegisterGlobalFunction(_O("uint64 nanoticks()"), asFUNCTION(SDL_GetTicksNS), asCALL_CDECL);
+	engine->RegisterGlobalFunction(_O("uint64 nanoticks()"), asFUNCTION(nanoticks), asCALL_CDECL);
+	engine->RegisterGlobalFunction(_O("bool get_virtual_time() property"), asFUNCTION(get_virtual_time), asCALL_CDECL);
+	engine->RegisterGlobalFunction(_O("void set_virtual_time(bool on) property"), asFUNCTION(set_virtual_time), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("uint64 get_SYSTEM_PERFORMANCE_COUNTER() property"), asFUNCTION(SDL_GetPerformanceCounter), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("uint64 get_SYSTEM_PERFORMANCE_FREQUENCY() property"), asFUNCTION(SDL_GetPerformanceFrequency), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("void nanosleep(uint64 ns)"), asFUNCTION(SDL_DelayNS), asCALL_CDECL);

@@ -43,7 +43,7 @@ void main() {
 	// Correct current working directory if needed.
 	if (!directory_exists("case")) chdir(spec::path(SCRIPT_CURRENT_FILE).make_parent());
 	if (!directory_exists("case")) outln("no test cases found", "error");
-	timer timetracker;
+	uint64 run_start = SYSTEM_PERFORMANCE_COUNTER;
 	// Very oversimplified command line parsing.
 	for (uint i = 1; i < ARGS.length(); i++) {
 		if (ARGS[i] == "-h") help();
@@ -81,11 +81,16 @@ void main() {
 		run_test(func, filename);
 	}
 	if (tests_failed == 0) {
-		if (tests_passed > 0)outln("%0 of %1 tests passed successfully in %2ms!".format(tests_passed, tests_total, timetracker.elapsed), "success");
-	} else outln("%0 of %1 tests have passed successfully, with %2 failures. Total time %3ms.".format(tests_passed, tests_total, tests_failed, timetracker.elapsed), "partial success");
+		if (tests_passed > 0)outln("%0 of %1 tests passed successfully in %2ms!".format(tests_passed, tests_total, int(real_ms_since(run_start))), "success");
+	} else outln("%0 of %1 tests have passed successfully, with %2 failures. Total time %3ms.".format(tests_passed, tests_total, tests_failed, int(real_ms_since(run_start))), "partial success");
 	if (tests_skipped > 0) outln("%0 tests skipped.".format(tests_skipped));
 	if (tests_skipped_by_level > 0) outln("%0 tests above level %1 were not run, pass -l%2 to include them.".format(tests_skipped_by_level, max_level, max_level + 1));
 	display_ui_buffer();
+}
+
+// Milliseconds of real time since the given SYSTEM_PERFORMANCE_COUNTER value: tests may turn on virtual_time, which the counter ignores and timers follow.
+double real_ms_since(uint64 start) {
+	return double(SYSTEM_PERFORMANCE_COUNTER - start) * 1000 / SYSTEM_PERFORMANCE_FREQUENCY;
 }
 
 void run_test(script_function@ func, const string&in filename) {
@@ -133,12 +138,13 @@ void run_test(script_function@ func, const string&in filename) {
 	
 	// Give test cases the freedom to safely manipulate the current working directory.
 	string current_dir = cwdir();
-	timer test_clock(0, 1);
+	uint64 test_start = SYSTEM_PERFORMANCE_COUNTER;
 	func({}, errors);
 	chdir(current_dir);
+	virtual_time = false; // In case the test turned it on and failed before turning it off.
 	
 	if (errors.length() < 1) {
-		if (verbose) outln("OK (" + (test_clock.elapsed / double(MILLISECONDS)) + "ms)");
+		if (verbose) outln("OK (" + real_ms_since(test_start) + "ms)");
 		tests_passed++;
 		return;
 	}

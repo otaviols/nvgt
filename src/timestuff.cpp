@@ -265,12 +265,13 @@ struct nvgt_clock {
 	uint64_t units_per_microsecond;
 	std::atomic<int64_t> offset = 0; // Added to the system's reading: the time virtual time added, after it is turned off.
 	std::atomic<uint64_t> base = 0; // The reading when virtual time was turned on.
-	nvgt_clock(uint64_t (*raw)(), uint64_t units_per_microsecond) : raw(raw), units_per_microsecond(units_per_microsecond) {}
+	constexpr nvgt_clock(uint64_t (*raw)(), uint64_t units_per_microsecond) : raw(raw), units_per_microsecond(units_per_microsecond) {}
 };
 static std::atomic<bool> g_virtual_time = false;
 static std::atomic<uint64_t> g_virtual_elapsed = 0; // Microseconds advanced since virtual time was turned on.
 static std::atomic<thread_id_t> g_virtual_time_thread = nullptr;
-static nvgt_clock g_plain_clock([]() -> uint64_t { return g_clock.elapsed(); }, 1), g_secure_reading([]() -> uint64_t { return g_secure_clock.elapsed(); }, 1), g_nano_clock(SDL_GetTicksNS, 1000);
+// constinit: other files read the clocks while their own globals are initialized (scriptstuff.cpp does), possibly before this file's; these must be ready before any code runs.
+static constinit nvgt_clock g_plain_clock([]() -> uint64_t { return g_clock.elapsed(); }, 1), g_secure_reading([]() -> uint64_t { return g_secure_clock.elapsed(); }, 1), g_nano_clock(SDL_GetTicksNS, 1000);
 static uint64_t read_clock(const nvgt_clock& c) {
 	if (g_virtual_time) return c.base + g_virtual_elapsed * c.units_per_microsecond;
 	return c.raw() + c.offset;

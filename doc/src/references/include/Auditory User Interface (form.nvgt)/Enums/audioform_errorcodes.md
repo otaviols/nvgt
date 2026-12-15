@@ -7,7 +7,7 @@ This enum contains any error values that can be returned by the `audio_form::get
 * form_error_invalid_value: You provided an invalid value.
 * form_error_invalid_operation: you tried to perform an invalid operation.
 * form_error_no_window: you haven't created an audio_form window yet.
-* form_error_window_full: the window is at its maximum number of controls
+* form_error_window_full: no longer reported, since a form has no limit on its number of controls; kept for code that checks for it
 * form_error_text_too_long: the text provided is too long.
 * form_error_list_empty: indicates that a list control is empty.
 * form_error_list_full: indicates that a list control is full.

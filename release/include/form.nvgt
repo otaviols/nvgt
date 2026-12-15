@@ -73,7 +73,7 @@ enum audioform_errorcodes {
 	form_error_invalid_value,
 	form_error_invalid_operation,
 	form_error_no_window,
-	form_error_window_full,
+	form_error_window_full, // No longer reported, since a form has no control limit; kept so code that checks for it still compiles.
 	form_error_text_too_long,
 	form_error_list_empty,
 	form_error_list_full,
@@ -271,12 +271,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_input;
 		@c_form[control_counter].event_callback = event_callback;
@@ -311,12 +306,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_list;
 		@c_form[control_counter].event_callback = event_callback;
@@ -338,12 +328,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_list;
 		@c_form[control_counter].event_callback = event_callback;
@@ -366,12 +351,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_button;
 		@c_form[control_counter].event_callback = event_callback;
@@ -391,12 +371,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_progress;
 		@c_form[control_counter].event_callback = event_callback;
@@ -417,12 +392,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_slider;
 		@c_form[control_counter].event_callback = event_callback;
@@ -446,12 +416,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_status_bar;
 		@c_form[control_counter].event_callback = event_callback;
@@ -471,12 +436,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_keyboard_area;
 		@c_form[control_counter].event_callback = event_callback;
@@ -496,12 +456,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_form;
 		@c_form[control_counter].event_callback = event_callback;
@@ -522,12 +477,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_checkbox;
 		@c_form[control_counter].event_callback = event_callback;
@@ -548,12 +498,7 @@ class audio_form {
 			form_error = form_error_no_window;
 			return -1;
 		}
-		if (active_controls >= 50) {
-			form_error = form_error_window_full;
-			return -1;
-		}
 		control_counter++;
-		active_controls++;
 		c_form.resize(control_counter + 1);
 		c_form[control_counter].type = ct_link;
 		@c_form[control_counter].event_callback = event_callback;
@@ -638,7 +583,6 @@ class audio_form {
 		c_form[control_index].active = false;
 		if (c_form[control_index].type == ct_progress) {
 		}
-		active_controls--;
 		control_focus = -1;
 		return true;
 	}
@@ -2303,7 +2247,6 @@ class audio_form {
 		active = false;
 		control_focus = -1;
 		control_counter = -1;
-		active_controls = -1;
 		speech_output = 0;
 		c_form.resize(0);
 		@ui_speech = null;
@@ -2580,7 +2523,6 @@ class audio_form {
 	private control[] c_form;
 	private int form_error;
 	private int control_counter;
-	private int active_controls;
 	private int control_focus;
 	private tts_voice@ ui_speech;
 }

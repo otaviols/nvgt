@@ -1,0 +1,14 @@
+/**
+	This property is true if the application runs headless, as set by the NVGT_HEADLESS environment variable or the --headless command line option: without a visible window, dialogs, sound device or screen reader, as for automated tests.
+	const bool system_is_headless;
+	## Remarks:
+	A headless program otherwise works as it always does, so a script rarely needs to know. A test may use it to check something only headless mode makes certain, such as a sound ending after exactly the time it lasts.
+*/
+
+// example:
+void main() {
+	if (system_is_headless)
+		println("Running headless, for example as an automated test.");
+	else
+		alert("example", "Someone is in front of this application.");
+}

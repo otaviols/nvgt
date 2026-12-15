@@ -45,6 +45,7 @@ bool add_decoder(ma_decoding_backend_vtable *vtable);
 bool init_sound();
 // The engine to use when none was given. Throws when there is none (no sound device, and no sound_default_engine set), so that nothing is ever built on a null engine.
 audio_engine* default_audio_engine();
+void advance_headless_sound(); // Called by wait().
 audio_engine* get_sound_default_engine(); // The same engine, or null instead of throwing.
 void uninit_sound();
 bool refresh_audio_devices();

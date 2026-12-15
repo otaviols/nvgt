@@ -150,6 +150,7 @@ protected:
 		options.addOption(Option("include-directory", "I", "add an aditional directory to the search path for included scripts", false, "directory", true).repeatable(true));
 		options.addOption(Option("set", "s", "set a configuration property", false, "name=value", true).repeatable(true));
 		options.addOption(Option("settings", "S", "set additional configuration properties from a file", false, "path", true).repeatable(true));
+		options.addOption(Option("headless", "", "run with no window, dialogs, sound device or screen reader, as for automated tests (the same as setting NVGT_HEADLESS=1)"));
 		options.addOption(Option("version", "V", "print version information and exit"));
 		options.addOption(Option("help", "h", "display available command line options"));
 	}
@@ -178,6 +179,8 @@ protected:
 			loadConfiguration(value);
 		else if (name == "platform")
 			g_platform = value;
+		else if (name == "headless")
+			Environment::set("NVGT_HEADLESS", "1");
 	}
 	void defineSetting(const std::string &def) {
 		// Originally from Poco SampleApp.

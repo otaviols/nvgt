@@ -62,9 +62,9 @@
 #endif
 #include "anticheat.h"
 
-// With NVGT_NO_DIALOGS set, dialogs are printed to stderr instead of shown: on a build server nobody can answer them, and an unhandled exception would hang the process instead of ending it.
+// Headless, or with NVGT_NO_DIALOGS set, dialogs are printed to stderr instead of shown: on a build server nobody can answer them, and an unhandled exception would hang the process instead of ending it.
 static bool dialog_to_stderr(const std::string& title, const std::string& text) {
-	if (Poco::Environment::get("NVGT_NO_DIALOGS", "").empty()) return false;
+	if (!running_headless() && Poco::Environment::get("NVGT_NO_DIALOGS", "").empty()) return false;
 	fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
 	fflush(stderr);
 	return true;
@@ -509,7 +509,12 @@ void refresh_window() {
 		post_events.clear();
 	}
 }
+static void wait_for(int ms);
 void wait(int ms) {
+	wait_for(ms);
+	advance_headless_sound();
+}
+static void wait_for(int ms) {
 	anticheat_check();
 	thread_id_t current_thread = thread_current_thread_id();
 	if (virtual_time_wait(ms)) { // The time passes on the virtual clock; only the work of a wait is done here.

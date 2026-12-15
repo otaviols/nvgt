@@ -1,0 +1,41 @@
+// AI generated tests for headless mode (NVGT_HEADLESS=1 or nvgt --headless), which only run when the suite itself runs headless.
+
+bool test_headless_sound_skip = !system_is_headless;
+bool test_headless_window_skip = !system_is_headless;
+bool test_headless_screen_reader_skip = !system_is_headless;
+
+// The default engine has no device, so the sound moves as wait() moves the clock, here the virtual one.
+void test_headless_sound() {
+	float[] pcm(44100 * 2, 0.25); // Two seconds of sound.
+	sound s;
+	assert(s.load_pcm(pcm, 44100, 1));
+	virtual_time = true;
+	wait(1); // Sound mixed for the time before this test isn't this sound's.
+	assert(s.play());
+	wait(1000);
+	assert(s.playing, "a two second sound stopped after one second");
+	int position = s.position_in_milliseconds;
+	assert(position >= 990 and position <= 1010, "after a second the sound was at " + position + " ms");
+	wait(1100);
+	assert(!s.playing, "a two second sound still played after 2.1 seconds");
+	virtual_time = false;
+}
+
+// The window exists, so the program works as it would, but nobody sees it, and keys reach it only from the program.
+void test_headless_window() {
+	game_window@ w = show_window("headless test");
+	assert(@w != null);
+	assert(simulate_key_down(KEY_A));
+	wait(5);
+	assert(key_pressed(KEY_A));
+	assert(simulate_key_up(KEY_A));
+	wait(5);
+	assert(!key_down(KEY_A));
+	destroy_window();
+}
+
+// The user's screen reader is not the test's to speak through.
+void test_headless_screen_reader() {
+	assert(screen_reader_detect() == "");
+	assert(!screen_reader_output("headless"));
+}

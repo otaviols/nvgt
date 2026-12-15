@@ -860,7 +860,7 @@ class audio_form {
 			form_error = form_error_list_full;
 			return false;
 		}
-		if (position > c_form[control_index].list_length + 1) {
+		if (position < -1 or position > c_form[control_index].list_length + 1) {
 			form_error = form_error_invalid_list_index;
 			return false;
 		}
@@ -900,7 +900,7 @@ class audio_form {
 			form_error = form_error_invalid_control;
 			return false;
 		}
-		if (position > c_form[control_index].list_length) {
+		if (position < 0 or position > c_form[control_index].list_length) { // A negative index would count from the end of the list.
 			form_error = form_error_invalid_list_index;
 			return false;
 		}
@@ -925,7 +925,7 @@ class audio_form {
 			form_error = form_error_invalid_control;
 			return false;
 		}
-		if (position > c_form[control_index].list_length) {
+		if (position < 0 or position > c_form[control_index].list_length) { // A negative index would count from the end of the list.
 			form_error = form_error_invalid_list_index;
 			return false;
 		}
@@ -1733,13 +1733,16 @@ class audio_form {
 			form_error = form_error_invalid_control;
 			return false;
 		}
-		if (position > c_form[control_index].text_length) {
+		if (position < -1 or position > c_form[control_index].text_length) {
 			form_error = form_error_invalid_index;
 			return false;
 		}
 		if (position == -1)
 			position = c_form[control_index].text.length();
-		c_form[control_index].add_silent(new_text, position);
+		if (!c_form[control_index].add_silent(new_text, position)) {
+			form_error = form_error_text_too_long;
+			return false;
+		}
 		return true;
 	}
 	bool edit_text(int control_index, string new_text, int position, int edit_mode = edit_mode_trim_to_length) {
@@ -1760,7 +1763,10 @@ class audio_form {
 			form_error = form_error_invalid_control;
 			return false;
 		}
-		c_form[control_index].edit_silent(new_text, position, edit_mode);
+		if (position < 0 or !c_form[control_index].edit_silent(new_text, position, edit_mode)) {
+			form_error = form_error_invalid_value; // A position outside the text, or a result longer than the control allows.
+			return false;
+		}
 		return true;
 	}
 	int get_line_number(int control_index) {

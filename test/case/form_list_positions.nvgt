@@ -1,0 +1,38 @@
+// AI generated tests for audio_form's list and text editing methods with positions out of range. A negative position edited items counted from the end of the list, so code passing get_list_position() with nothing selected (-1) changed the last item.
+#include "form.nvgt"
+
+string form_list_items(audio_form@ f, int c) {
+	string r;
+	for (int i = 0; i < f.get_list_count(c); i++) r += f.get_list_item(c, i) + ",";
+	return r;
+}
+
+void test_form_list_negative_positions() {
+	audio_form f;
+	f.create_window("list", false, true);
+	int c = f.create_list("list");
+	f.add_list_item(c, "a"); f.add_list_item(c, "b"); f.add_list_item(c, "c");
+	assert(!f.edit_list_item(c, "ED", -1)); // Edited "c".
+	assert(!f.edit_list_item(c, "ED", -2)); // Edited "b".
+	assert(!f.edit_list_item_id(c, "ID", -1));
+	assert(f.get_last_error() == form_error_invalid_list_index);
+	assert(!f.add_list_item(c, "NEW", -2)); // -1 appends; -2 appended too.
+	assert(form_list_items(f, c) == "a,b,c,");
+	assert(f.get_list_item_id(c, 2) == "");
+	assert(f.edit_list_item(c, "ED", 2));
+	assert(f.add_list_item(c, "NEW", -1));
+	assert(form_list_items(f, c) == "a,b,ED,NEW,");
+}
+
+void test_form_add_text_refusals() {
+	audio_form f;
+	f.create_window("text", false, true);
+	int c = f.create_input_box("text", "hello");
+	assert(!f.add_text(c, "XY", -2)); // Returned true and changed nothing.
+	assert(f.add_text(c, "XY", 2));
+	assert(f.get_text(c) == "heXYllo");
+	int limited = f.create_input_box("limited", "abc", "", 4);
+	assert(!f.add_text(limited, "XY")); // Too long for the control: refused, and now reported.
+	assert(f.get_last_error() == form_error_text_too_long);
+	assert(f.get_text(limited) == "abc");
+}

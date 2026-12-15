@@ -52,9 +52,6 @@ jobs:
         TESTS: ${{ inputs.tests }}
       run: |
         args=(-v -n)
-        # Windows runners have no sound device and installing a virtual one needs a driver, so the tests that open one are left to Linux and to local runs there.
-        if [ "$RUNNER_OS" = "Windows" ]; then args+=(-daudio_decoder.nvgt -dphonon.nvgt -dsound_environment.nvgt); fi
-        # Known failure there, kept visible on purpose: whichever test touches sound FIRST fails with "failed to initialize sound engine device", even with AUDIO_ENGINE_NO_DEVICE (audio_encoder, or audio_node_chain when that one is skipped); the later ones pass. Likely an NVGT defect on machines without sound; to be investigated.
         for t in $TESTS; do args+=("-t$t"); done
         cd test
         if [ "$RUNNER_OS" = "Windows" ]; then nvgt=../release/nvgt.exe; run=(); else nvgt=../release/nvgt; run=(xvfb-run -a); fi

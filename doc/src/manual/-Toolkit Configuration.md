@@ -27,6 +27,7 @@ The following is a list of all available command line arguments, though note tha
 * -wlevel, --warnings=level: select how script warnings should be handled (0 ignore (default), 1 print, 2 treat as error)
 * -iscript, --include=script: include an additional script similar to the #include directive
 * -Idirectory, --include-directory=directory: add an additional directory to the search path for included scripts
+* --headless: run with no window, dialogs, sound device or screen reader, as for automated tests (the same as setting NVGT_HEADLESS=1, see below)
 * -V, --version: print version information and exit
 * -h, --help: display available command line options
 
@@ -173,6 +174,7 @@ For more information on these properties, the [Angelscript custom options docume
 
 ## Environment variables
 A few options are read from environment variables, which suit automated runs such as a build server or a test runner, where setting a variable once covers every program that is started.
+* NVGT_HEADLESS: when set to any value other than empty or 0, the program runs as if nobody were in front of it, as a test or a build server is, and otherwise works as it always does. Windows are real and receive what `simulate_key_down` and the like send them, but they are never shown, take no focus from the user and need no display server, so the same tests run on a Linux machine without one. Dialogs behave as with NVGT_NO_DIALOGS below. No screen reader is detected, so the user's own never speaks for the program, and voices that speak through the system rather than through a sound stay silent. The default audio engine is made without a device, and `wait` advances it by as much as the clock moved since the last call, so that sounds play, move and end on time, also under `virtual_time`; an audio engine that the script makes or sets as the default is the script's own to read. The `system_is_headless` property tells a script which mode it is in. The `--headless` command line option sets this variable, so that programs the script starts run headless too.
 * NVGT_NO_DIALOGS: when set to any non-empty value, NVGT never opens a dialog box. The title and text of `alert`, `question`, `message_box`, `info_box` and `input_box`, and of the error shown when a script ends with an unhandled exception, are printed to stderr instead. `alert`, `question` and `message_box` then return 0, as if no button was pressed, and `input_box` returns an empty string, as if it was cancelled. This covers what `-Q` and the console build of NVGT do not: a script's own dialogs, windowed builds such as nvgtw, and compiled games, which would otherwise wait for someone to close the dialog.
 
 ## `#pragma` directives

@@ -187,7 +187,7 @@ class splitter_node_impl : public audio_node_impl, public virtual splitter_node 
 	}
 };
 splitter_node* splitter_node::create(audio_engine* e, int channels) { // A channel count of 0 or less means the engine's.
-	if (!e) e = g_audio_engine;
+	if (!e) e = default_audio_engine();
 	return new splitter_node_impl(e, channels > 0 ? channels : e->get_channels());
 }
 

@@ -20,13 +20,14 @@ class music_track {
 	sound@ track = null;
 	sound@ next_track = null;
 	uint64 intro_end = 0;
-	uint64 start_playing = 0;
+	uint64 start_playing = 0; // The ticks() at which loop() starts the track by itself.
+	bool started = false;
 	uint64 last_played = 0;
 	int intro_duration;
 	int track_volume;
 	int start_fade_ms;
 	int repeat_fade_ms;
-	float start_position;
+	int start_position;
 	int track_pitch = 100;
 	bool intro_repeating = false;
 	bool paused = false;
@@ -63,20 +64,23 @@ class music_track {
 			} else return false;
 			return true;
 		}
-		if (varname == "f") start_fade_ms = parse_float(value);
+		if (varname == "f") start_fade_ms = parse_int(value);
 		else if (varname == "p") track_pitch = parse_int(value);
 		else if (varname == "v") track_volume = parse_int(value);
 		else if (varname == "intro") intro_filename = value;
-		else if (varname == "repeat") repeat_point = parse_float(value) * 1000;
-		else if (varname == "repeat_f") repeat_fade_ms = parse_float(value);
-		else if (varname == "predelay") predelay = parse_float(value) * 1000;
-		else if (varname == "switch_predelay") switch_predelay = parse_float(value) * 1000;
+		else if (varname == "repeat") repeat_point = seconds_to_ms(value);
+		else if (varname == "repeat_f") repeat_fade_ms = parse_int(value);
+		else if (varname == "predelay") predelay = seconds_to_ms(value);
+		else if (varname == "switch_predelay") switch_predelay = seconds_to_ms(value);
 		else if (varname == "switch_f") switch_fade = parse_int(value);
-		else if (varname == "intro_end") intro_end = parse_float(value) * 1000;
-		else if (varname == "startpos") start_position = parse_float(value) * 1000;
+		else if (varname == "intro_end") intro_end = seconds_to_ms(value);
+		else if (varname == "startpos") start_position = seconds_to_ms(value);
 		else return false;
 		if (track_volume <= -50) track_volume = -50;
 		return true;
+	}
+	private int seconds_to_ms(const string&in value) {
+		return int(round(parse_float(value) * 1000, 0)); // Rounded, as 0.251 seconds is 250.99999 milliseconds in floating point.
 	}
 	sound@ load_sound(sound@ s, string filename) {
 		if (@s == null) @s = sound();
@@ -104,7 +108,7 @@ class music_track {
 		if (track.active) {
 			track.pitch = track_pitch;
 			track.volume = track_volume;
-			track.seek(start_position * 1000);
+			track.seek(start_position);
 		}
 	}
 	bool get_playing() property {
@@ -124,7 +128,7 @@ class music_track {
 		handle.set_fade(-100, 0, fade_ms);
 	}
 	void play(int fade_ms = 0) {
-		start_playing = -1;
+		started = true;
 		stopping = false;
 		if (paused and @track != null) {
 			paused = false;
@@ -158,12 +162,13 @@ class music_track {
 			@next_track = null;
 			setup();
 			start_playing = 0;
+			started = false;
 		}
-		if (!stopping and start_playing >= 0 and !playing and !paused and t >= start_playing)
+		if (!stopping and !started and !playing and !paused and t >= start_playing)
 			play();
 		if (intro_end > 0 and @track != null) {
-			int cur_ms = track.position;
-			if (track.length - cur_ms < intro_end + 300) {
+			uint64 remaining = track.length - track.position;
+			if (@next_track == null and remaining < intro_end + 300) { // Loaded once, not again on every loop until the intro ends.
 				@next_track = sound();
 				load_sound(next_track, main_filename);
 				next_track.volume = track_volume;
@@ -171,7 +176,7 @@ class music_track {
 					next_track.set_fade(0, -100, 0);
 				next_track.pitch = track_pitch;
 			}
-			if (track.playing and track.length - cur_ms < intro_end + 5 and @next_track != null) {
+			if (track.playing and remaining < intro_end + 5 and @next_track != null) {
 				if (!paused) {
 					if (repeat_point != 0) next_track.play();
 					else next_track.play_looped();

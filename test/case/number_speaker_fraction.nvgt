@@ -1,0 +1,11 @@
+// AI generated tests for number_speaker.speak with a fractional number, of which only the whole part has words.
+#include "number_speaker.nvgt"
+
+void test_number_speaker_drops_fraction() {
+	number_speaker n;
+	n.prepend = "data/audio/";
+	n.append = ".ogg";
+	assert(n.speak(1.9) == 0, "data/audio/one.ogg should play");
+	assert(n.number_speech.loaded_filename == "data/audio/one.ogg", n.number_speech.loaded_filename);
+	n.stop();
+}

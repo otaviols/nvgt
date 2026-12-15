@@ -61,7 +61,7 @@ class number_speaker {
 			return -1;
 
 		// Convert our number to English words, and then split it up by space.
-		string english_words = number_to_words(the_number, include_and);
+		string english_words = number_to_words(int64(the_number), include_and); // Words exist for whole numbers only, so any fraction is dropped.
 		if (english_words == "")
 			return -1;
 		word_list = english_words.split(" ", true);

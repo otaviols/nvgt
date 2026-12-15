@@ -1,5 +1,5 @@
 # Fork-only: build one branch for Windows and Linux and run its test cases, in minutes instead of the hour of release.yml.
-# It downloads the prebuilt dependencies from nvgt.dev (scons deps=download) instead of building them with vcpkg, skips the stubs, and keeps nothing.
+# It downloads the prebuilt dependencies from nvgt.dev (scons deps=download) instead of building them with vcpkg and keeps nothing (the stubs are built because some tests compile scripts with -c).
 # The file lives on our default branch so it can be dispatched; the branch to test is an input, so fix/* branches stay exactly what we send upstream:
 #   gh workflow run quick-test.yml -R otaviols/nvgt -f ref=fix/something [-f tests="run_string_arguments other_test"]
 name: quick test
@@ -44,7 +44,7 @@ jobs:
       shell: bash
       run: |
         pip3 install scons
-        scons -s no_stubs=1
+        scons -s
     - name: test
       shell: bash
       env:

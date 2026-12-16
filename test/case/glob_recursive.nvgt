@@ -1,0 +1,57 @@
+// A "**" path segment in glob() matches zero or more directories.
+
+const string glob_root = "tmp/globtest";
+
+void make_glob_tree() {
+	directory_delete(glob_root);
+	assert(directory_create(glob_root + "/a/b/c"));
+	assert(directory_create(glob_root + "/d"));
+	assert(directory_create(glob_root + "/.hidden"));
+	file_put_contents(glob_root + "/top.ogg", "x");
+	file_put_contents(glob_root + "/a/one.ogg", "x");
+	file_put_contents(glob_root + "/a/b/c/deep.ogg", "x");
+	file_put_contents(glob_root + "/a/b/c/notes.txt", "x");
+	file_put_contents(glob_root + "/d/two.ogg", "x");
+	file_put_contents(glob_root + "/.hidden/secret.ogg", "x");
+}
+
+// glob() returns paths in the platform's style; compare by file name sets so the test does not depend on the separator.
+string[] glob_names(const string&in pattern, glob_options options = GLOB_DEFAULT) {
+	string[]@ found = glob(pattern, options);
+	string[] names;
+	for (uint i = 0; i < found.length(); i++) {
+		string p = found[i].replace("\\", "/", true);
+		names.insert_last(p.substr(glob_root.length() + 1));
+	}
+	names.sort_ascending();
+	return names;
+}
+
+void assert_names(const string&in pattern, const string&in expected, glob_options options = GLOB_DEFAULT) {
+	string got = join(glob_names(pattern, options), ",");
+	if (got != expected) throw("glob(\"" + pattern + "\") returned [" + got + "], expected [" + expected + "]");
+}
+
+void test_glob_recursive() {
+	make_glob_tree();
+	// "**" matches zero directories too, so top.ogg is included.
+	assert_names(glob_root + "/**/*.ogg", ".hidden/secret.ogg,a/b/c/deep.ogg,a/one.ogg,d/two.ogg,top.ogg");
+	assert_names(glob_root + "/**/*.ogg", "a/b/c/deep.ogg,a/one.ogg,d/two.ogg,top.ogg", GLOB_IGNORE_HIDDEN);
+	assert_names(glob_root + "/a/**/*.txt", "a/b/c/notes.txt");
+	// "**" in the middle, followed by more pattern.
+	assert_names(glob_root + "/**/c/*", "a/b/c/deep.ogg,a/b/c/notes.txt");
+	// A wildcard before "**".
+	assert_names(glob_root + "/?/**/*.ogg", "a/b/c/deep.ogg,a/one.ogg,d/two.ogg");
+	// A trailing "**" lists the whole tree below the prefix; directories come with a trailing separator, as glob() always returned them.
+	assert_names(glob_root + "/a/**", "a/b/,a/b/c/,a/b/c/deep.ogg,a/b/c/notes.txt,a/one.ogg");
+	// "**" that is part of a longer name is still an ordinary wildcard, as before.
+	assert_names(glob_root + "/**.ogg", "top.ogg");
+	assert_names(glob_root + "/missing/**/*.ogg", "");
+	directory_delete(glob_root);
+}
+
+void test_glob_without_recursion_unchanged() {
+	make_glob_tree();
+	assert_names(glob_root + "/*/*.ogg", ".hidden/secret.ogg,a/one.ogg,d/two.ogg");
+	directory_delete(glob_root);
+}

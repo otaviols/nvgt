@@ -7,9 +7,10 @@
 	## Returns:
 		string[]@: A list of all matching files and directories that match the given path pattern, an empty array on no matches or failure.
 	## Remarks:
-		This function provides for one of the easiest ways to enumerate the filesystem in NVGT, particularly because the path patterns provided can actually cause semi-recursive directory searches. The search starts at the current working directory unless an absolute path is given.
+		This function provides for one of the easiest ways to enumerate the filesystem in NVGT, particularly because the path patterns provided can cause recursive directory searches. The search starts at the current working directory unless an absolute path is given.
 		The glob patterns have simple rules:
-		* path separators must be matched exactly, \* will not cause a recursive lookup
+		* path separators must be matched exactly, a single \* will not cause a recursive lookup
+		* \*\* as a whole path segment matches zero or more directories, so "sounds/\*\*/\*.ogg" finds every .ogg file in sounds and all of its subdirectories, and a trailing \*\* lists everything below it. Within a longer name, such as \*\*.ogg, it is the same as \*
 		* \* matches any sequence of characters
 		* ? matches any single character
 		* [set] matches any characters between the brackets
@@ -28,4 +29,7 @@ void main() {
 	// List all .nvgt files within the filesystem documentation directory.
 	string[]@ items = glob("../*/*.nvgt");
 	alert("files found", string(items));
+	// List every .nvgt file below the filesystem documentation directory, at any depth.
+	@items = glob("../**/*.nvgt");
+	alert("files found recursively", string(items));
 }

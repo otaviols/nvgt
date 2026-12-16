@@ -1,0 +1,48 @@
+// Compiler warnings are off by default (-w0), for the sake of old BGT code. One of them is always shown anyway: an invalid escape sequence. "C:\Windows" in a script compiles to "C:indows" - \W is not an escape, and AngelScript drops the backslash and the letter - and with every warning off nothing said so.
+
+string warnings_script_dir() {
+	string dir = cwdir().replace("\\", "/", true);
+	if (!dir.ends_with("/")) dir += "/";
+	return dir + "tmp/compile_warnings";
+}
+
+// Compiles a script with -c at the given warning level, returning nvgt's output; exit_code receives its exit code.
+string compile_with_warnings(const string&in source, const string&in level, int&out exit_code) {
+	string dir = warnings_script_dir();
+	directory_create(dir);
+	string script = dir + "/warns.nvgt";
+	assert(file_put_contents(script, source));
+	process@ p = run({SCRIPT_EXECUTABLE, level, "-c", script}, PROCESS_PIPE_STDOUT | PROCESS_STDERR_TO_STDOUT);
+	assert(@p != null and p.valid, "nvgt should start");
+	string output = p.read();
+	exit_code = p.wait();
+	directory_delete(dir);
+	return output;
+}
+
+void test_invalid_escape_shown_without_warnings() {
+	if (SCRIPT_COMPILED) return; // Needs the nvgt executable and its stub.
+	// The script below holds "C:\Windows" (one backslash) and a sign-changing conversion, an ordinary warning.
+	string source = "void main() {\n\tstring path = \"C:\\Windows\";\n\tuint u = -1;\n}\n";
+	int code;
+	string output = compile_with_warnings(source, "-w0", code);
+	assert(code == 0, "a warning must not fail the build at -w0, exit code " + code + ", output: " + output);
+	assert(output.find("Invalid escape sequence") > -1, "-w0 should still print the invalid escape sequence, got: " + output);
+	assert(output.find("Implicit conversion changed sign of value") < 0, "-w0 should keep other warnings quiet, got: " + output);
+}
+
+void test_compile_prints_warnings() {
+	if (SCRIPT_COMPILED) return;
+	int code;
+	string output = compile_with_warnings("void main() {\n\tuint u = -1;\n}\n", "-w1", code);
+	assert(code == 0, "-w1 must not fail the build, exit code " + code + ", output: " + output);
+	assert(output.find("Implicit conversion changed sign of value") > -1, "-w1 -c should print the warning, got: " + output);
+}
+
+void test_invalid_escape_fails_at_w2() {
+	if (SCRIPT_COMPILED) return;
+	int code;
+	string output = compile_with_warnings("void main() {\n\tstring path = \"C:\\Windows\";\n}\n", "-w2", code);
+	assert(code != 0, "-w2 treats warnings as errors, but the build passed: " + output);
+	assert(output.find("Invalid escape sequence") > -1, "-w2 should name the invalid escape sequence, got: " + output);
+}

@@ -281,7 +281,14 @@ void ShowAngelscriptMessages() {
 	g_scriptMessagesErr = g_scriptMessagesWarn = g_scriptMessagesLine0 = ""; // Clear out the message buffers such that only new messages will be displayed upon a second call to this function.
 }
 
+// The warning level the user asked for (-w, scripting.compiler_warnings). At 0 the engine still runs at 1 and MessageCallback drops every warning but the ones below: they mean the script does something other than what it says, and nothing else would ever tell. "C:\Windows" compiles to "C:indows" - \W is not an escape, and AngelScript drops the backslash and the letter.
+int g_requested_compiler_warnings = 0;
+static bool is_always_shown_warning(const char* message) {
+	return strcmp(message, "Invalid escape sequence") == 0;
+}
+
 void MessageCallback(const asSMessageInfo *msg, void* param) {
+	if (msg->type == asMSGTYPE_WARNING && g_requested_compiler_warnings == 0 && !is_always_shown_warning(msg->message)) return;
 	string type = "ERROR";
 	if (msg->type == asMSGTYPE_WARNING)
 		type = "WARNING";
@@ -609,7 +616,9 @@ void ConfigureEngineOptions(asIScriptEngine *engine) {
 	engine->SetEngineProperty(asEP_INIT_STACK_SIZE, config.getInt("scripting.init_stack_size", 4096));
 	engine->SetEngineProperty(asEP_INIT_CALL_STACK_SIZE, config.getInt("scripting.init_call_stack_size", 10));
 	engine->SetEngineProperty(asEP_PROPERTY_ACCESSOR_MODE, config.getInt("scripting.property_accessor_mode", 3));
-	engine->SetEngineProperty(asEP_COMPILER_WARNINGS, config.getInt("scripting.compiler_warnings", 0)); // We must disable these by default for the sake of the megabytes of bgt code that exists.
+	// Warnings are off by default for the sake of the megabytes of bgt code that exists, all but the few MessageCallback always shows; for those the engine has to report at least at level 1.
+	g_requested_compiler_warnings = config.getInt("scripting.compiler_warnings", 0);
+	engine->SetEngineProperty(asEP_COMPILER_WARNINGS, g_requested_compiler_warnings == 0 ? 1 : g_requested_compiler_warnings);
 	engine->SetEngineProperty(asEP_HEREDOC_TRIM_MODE, config.getInt("scripting.heredoc_trim_mode", 1));
 	engine->SetEngineProperty(asEP_ALTER_SYNTAX_NAMED_ARGS, config.getInt("scripting.alter_syntax_named_args", 2));
 	engine->SetEngineProperty(asEP_MEMBER_INIT_MODE, config.getInt("scripting.member_init_mode", 0));

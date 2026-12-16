@@ -1,0 +1,162 @@
+/* runner.nvgt - what nvgt --test runs: every test file in the given files or folders, each in its own process.
+ * A process per file keeps the files apart: each can include its own game code and helpers without names colliding with another file's, and a crash or a hang ends only that file. The processes run headless (NVGT_HEADLESS=1), several at once.
+ * Usage: nvgt --test <file or folder>... [-- options]
+ *   -v       print every test, and what each file printed even when it passed
+ *   -tname   only run the named test (test_name or name), whatever its level; can be repeated
+ *   -dname   don't run the named test; can be repeated
+ *   -lN      run tests up to level N, from 1 (quick ones only) to 3 (slow ones too); 2 by default
+ *   -jN      run up to N files at once; the number of processors by default
+ *   -sN      give up on a file after N seconds; 300 by default
+ * A folder contributes the .nvgt files directly inside it, so helpers that tests include can live in a subfolder.
+ *
+ * NVGT - NonVisual Gaming Toolkit
+ * Copyright (c) 2022-2025 Sam Tupy
+ * https://nvgt.dev
+ * This software is provided "as-is", without any express or implied warranty. In no event will the authors be held liable for any damages arising from the use of this software.
+ * Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+ * 1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+ * 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+ * 3. This notice may not be removed or altered from any source distribution.
+*/
+
+#pragma console
+
+class test_file_run {
+	string path;
+	process@ proc;
+	async<string>@ output;
+	uint64 started;
+	test_file_run(const string&in path) { this.path = path; }
+}
+
+string read_all(process@ proc) { return proc.read(); }
+
+void help() {
+	println("nvgt --test <file or folder>... [-- options]: runs the test functions (void test_name()) of each file, each file in its own headless process.");
+	println("  -v      print every test, and what each file printed even when it passed");
+	println("  -tname  only run the named test, whatever its level (can be repeated)");
+	println("  -dname  don't run the named test (can be repeated)");
+	println("  -lN     run tests up to level N, 1 to 3 (2 by default)");
+	println("  -jN     run up to N files at once (the number of processors by default)");
+	println("  -sN     give up on a file after N seconds (300 by default)");
+}
+
+double seconds_since(uint64 start) {
+	return double(SYSTEM_PERFORMANCE_COUNTER - start) / SYSTEM_PERFORMANCE_FREQUENCY;
+}
+
+bool verbose = false;
+int passed = 0, failed = 0, skipped = 0, broken_files = 0;
+
+void main() {
+	string[] paths, passthrough;
+	int jobs = 0, timeout_seconds = 300;
+	for (uint i = 1; i < ARGS.length(); i++) {
+		string a = ARGS[i];
+		if (a == "-h") { help(); exit(0); }
+		else if (a == "-v") verbose = true;
+		else if (a.starts_with("-t") or a.starts_with("-d") or a.starts_with("-l")) passthrough.insert_last(a);
+		else if (a.starts_with("-j")) jobs = parse_int(a.substr(2));
+		else if (a.starts_with("-s")) timeout_seconds = parse_int(a.substr(2));
+		else if (a.starts_with("-") and a.length() > 1) { println("unknown option " + a); exit(64); }
+		else paths.insert_last(a);
+	}
+	if (jobs < 1) jobs = int(PROCESSOR_COUNT);
+	if (jobs < 1) jobs = 1;
+	string[] files;
+	for (uint i = 0; i < paths.length(); i++) {
+		string p = paths[i].replace("\\", "/", true);
+		if (directory_exists(p)) {
+			if (!p.ends_with("/")) p += "/";
+			string[]@ found = find_files(p + "*.nvgt");
+			found.sort_ascending();
+			for (uint f = 0; f < found.length(); f++) files.insert_last(p + found[f]);
+		} else if (file_exists(p)) files.insert_last(p);
+		else { println("no such file or folder: " + paths[i]); exit(64); }
+	}
+	if (files.length() == 0) { println("no test files found"); exit(64); }
+
+	string harness = spec::path(SCRIPT_CURRENT_FILE).make_parent().to_string() + "case.nvgt";
+	write_environment_variable("NVGT_HEADLESS", "1"); // Inherited by every file's process.
+	uint64 run_start = SYSTEM_PERFORMANCE_COUNTER;
+	test_file_run@[] running;
+	uint next = 0;
+	while (next < files.length() or running.length() > 0) {
+		while (next < files.length() and running.length() < uint(jobs)) {
+			test_file_run r(files[next++]);
+			// Every file runs in the folder the runner was started from, as it would from the command line there, rather than in its own folder.
+			string[] args = {SCRIPT_EXECUTABLE, "-s", "app.no_auto_chdir=1", "-i", harness, r.path, "--"};
+			for (uint a = 0; a < passthrough.length(); a++) args.insert_last(passthrough[a]);
+			@r.proc = run(args, PROCESS_PIPE_STDOUT | PROCESS_STDERR_TO_STDOUT);
+			r.started = SYSTEM_PERFORMANCE_COUNTER;
+			if (@r.proc == null or !r.proc.valid) {
+				println("FAILED TO START " + r.path);
+				broken_files++;
+				continue;
+			}
+			@r.output = async<string>(read_all, @r.proc);
+			running.insert_last(r);
+		}
+		for (int i = int(running.length()) - 1; i >= 0; i--) {
+			test_file_run@ r = running[i];
+			if (r.output.complete or r.output.failed) {
+				finish(r, r.output.complete ? r.output.value : "", r.proc.wait(), false);
+				running.remove_at(i);
+			} else if (seconds_since(r.started) > timeout_seconds) {
+				r.proc.kill();
+				r.output.wait();
+				finish(r, r.output.complete ? r.output.value : "", -1, true);
+				running.remove_at(i);
+			}
+		}
+		wait(5);
+	}
+	string summary = passed + " passed, " + failed + " failed";
+	if (skipped > 0) summary += ", " + skipped + " skipped";
+	if (broken_files > 0) summary += ", " + broken_files + " files that didn't run";
+	println(summary + ", " + files.length() + " files in " + round(seconds_since(run_start), 1) + " s");
+	exit(failed > 0 or broken_files > 0 ? 1 : 0);
+}
+
+// "test_name 12.3456" as "test_name (12.35 ms)".
+string with_ms(const string&in name_and_ms) {
+	int space = name_and_ms.find_last(" ");
+	if (space < 0) return name_and_ms;
+	return name_and_ms.substr(0, space) + " (" + round(parse_double(name_and_ms.substr(space + 1)), 2) + " ms)";
+}
+
+// Reports one file from what its process printed.
+void finish(test_file_run@ r, const string&in output, int exit_code, bool timed_out) {
+	string[]@ lines = output.replace("\r", "", true).split("\n");
+	string[] other, failures;
+	int file_passed = 0, file_failed = 0, file_skipped = 0;
+	for (uint i = 0; i < lines.length(); i++) {
+		string line = lines[i];
+		if (!line.starts_with("##nvgt-test ")) {
+			if (line != "") other.insert_last(line);
+			continue;
+		}
+		string record = line.substr(12);
+		if (record.starts_with("pass ")) {
+			file_passed++;
+			if (verbose) println("  ok    " + r.path + " :: " + with_ms(record.substr(5)));
+		} else if (record.starts_with("fail ")) {
+			file_failed++;
+			failures.insert_last("  FAIL  " + r.path + " :: " + with_ms(record.substr(5)));
+		} else if (record.starts_with("skip ")) {
+			file_skipped++;
+			if (verbose) println("  skip  " + r.path + " :: " + record.substr(5));
+		} else if (record.starts_with("| ")) failures.insert_last("          " + record.substr(2));
+	}
+	passed += file_passed; failed += file_failed; skipped += file_skipped;
+	// Exit 0 with no failure, or 1 with the failures it reported: anything else means the file itself didn't run as a test file should, a compile error or a crash for example.
+	bool broken = timed_out or exit_code < 0 or exit_code > 1 or exit_code == 1 and file_failed == 0 or file_passed + file_failed + file_skipped == 0;
+	if (broken) broken_files++;
+	if (file_failed > 0 or broken) {
+		for (uint i = 0; i < failures.length(); i++) println(failures[i]);
+		if (broken) println("  BROKEN " + r.path + (timed_out ? ": gave up after the time limit" : ": exited with code " + exit_code + (file_passed + file_failed + file_skipped == 0 ? " without running any test" : "")));
+		for (uint i = 0; i < other.length(); i++) println("        | " + other[i]);
+	} else if (verbose) {
+		for (uint i = 0; i < other.length(); i++) println("        | " + other[i]);
+	}
+}

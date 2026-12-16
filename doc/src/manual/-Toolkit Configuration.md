@@ -27,6 +27,7 @@ The following is a list of all available command line arguments, though note tha
 * -wlevel, --warnings=level: select how script warnings should be handled (0 ignore (default), 1 print, 2 treat as error)
 * -iscript, --include=script: include an additional script similar to the #include directive
 * -Idirectory, --include-directory=directory: add an additional directory to the search path for included scripts
+* --test: run the tests in the given test files or folders, each file in its own headless process (see Testing your game)
 * --headless: run with no window, dialogs, sound device or screen reader, as for automated tests (the same as setting NVGT_HEADLESS=1, see below)
 * -V, --version: print version information and exit
 * -h, --help: display available command line options

@@ -154,7 +154,7 @@ For more information on these properties, the [Angelscript custom options docume
 * allow_implicit_handle_types: experimentally treat all class instance declarations as though being declared with a handle (classtype@)
 * alter_syntax_named_args = integer default 2: control the syntax for passing named arguments to functions (0 only colon, 1 warn if using equals, 2 colon and equals)
 * always_impl_default_construct: create default constructors for all script classes even if none are defined for one
-* compiler_warnings = integer default 0: control how Angelscript warnings should be treated same as -w argument (0 discard, 1 print and continue, 2 treat as error)
+* compiler_warnings = integer default 0: control how Angelscript warnings should be treated same as -w argument (0 discard all but invalid escape sequences, 1 print and continue, 2 treat as error). An invalid escape sequence such as the `\W` in `"C:\Windows"` silently drops the backslash and the letter, so it is printed even at 0.
 * do_not_optimize_bytecode: disable bytecode optimizations (for debugging)
 * disallow_empty_list_elements: disallow empty items in list initializers such as {1,2,,3,4}
 * disallow_global_vars: disable global variable support completely

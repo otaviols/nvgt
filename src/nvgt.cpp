@@ -144,7 +144,7 @@ protected:
 		options.addOption(Option("quiet", "q", "do not output anything upon successful compilation").binding("application.quiet").group("quiet"));
 		options.addOption(Option("silent", "Q", "do not output anything (work in progress), error status must be determined by process exit code (intended for automation)").binding("application.QUIET").group("quiet"));
 		options.addOption(Option("debug", "d", "run with the Angelscript debugger").binding("application.as_debug"));
-		options.addOption(Option("warnings", "w", "select how script warnings should be handled (0 ignore (default), 1 print, 2 treat as error)", false, "level", true).binding("scripting.compiler_warnings").validator(new IntValidator(0, 2)));
+		options.addOption(Option("warnings", "w", "select how script warnings should be handled (0 ignore all but invalid escape sequences (default), 1 print, 2 treat as error)", false, "level", true).binding("scripting.compiler_warnings").validator(new IntValidator(0, 2)));
 		options.addOption(Option("asset", "a", "bundle an asset when compiling similar to the #pragma asset directive", false, "path", true).repeatable(true));
 		options.addOption(Option("asset-document", "A", "bundle a document asset when compiling similar to the #pragma document directive", false, "path", true).repeatable(true));
 		options.addOption(Option("include", "i", "include an aditional script similar to the #include directive", false, "script", true).repeatable(true));

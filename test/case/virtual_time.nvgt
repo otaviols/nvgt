@@ -52,3 +52,15 @@ void test_virtual_time_never_goes_back() {
 	wait(20); // Real time again.
 	assert(t.elapsed >= 10020);
 }
+
+// A sound loading in the background would finish at some unknown virtual moment; under virtual_time it is loaded by the time load returns.
+bool test_virtual_time_sound_load_skip = @sound_default_engine == null; // A machine without a sound device.
+void test_virtual_time_sound_load() {
+	virtual_time = true;
+	sound s;
+	bool loaded = s.load("data/audio/carpet_step1.ogg");
+	bool complete = s.load_complete;
+	virtual_time = false;
+	assert(loaded);
+	assert(complete, "the sound was still loading");
+}

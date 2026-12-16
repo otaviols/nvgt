@@ -34,7 +34,7 @@
 #include "sound_nodes.h"
 #include "pack.h"
 #include "datastreams.h"
-#include "timestuff.h" // microticks
+#include "timestuff.h" // microticks, get_virtual_time
 #include "xplatform.h" // running_headless
 #include <miniaudio_wdl_resampler.h>
 #include <atomic>
@@ -1678,6 +1678,8 @@ public:
 		ma_resource_manager_pipeline_notifications notifications = ma_resource_manager_pipeline_notifications_init();
 		notifications.done.pFence = &fence;
 		notifications.done.pNotification = &notification_callbacks;
+		// The virtual clock doesn't wait for the job threads that load a sound, so under virtual_time a sound loaded in the background would start at whatever virtual moment its loading happened to end. Loaded at once, it starts when the script asked.
+		if (get_virtual_time()) ma_flags &= ~MA_SOUND_FLAG_ASYNC;
 		cfg.flags = ma_flags;
 		cfg.pFilePath = triplet.c_str();
 		cfg.initNotifications = notifications;

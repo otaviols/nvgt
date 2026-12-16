@@ -59,7 +59,6 @@ jobs:
           ../release/nvgt.exe tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
           grep -q "tests passed successfully" ../test_output.txt
         else
-          targs=(-v); for t in $TESTS; do targs+=("-t${t%.nvgt}"); done
           files=(case); if [ -n "$TESTS" ]; then files=(); for t in $TESTS; do [ -f "case/$t" ] && files+=("case/$t"); done; fi
           set -o pipefail
           ../release/nvgt --test "${files[@]}" -- -v 2>&1 | tee ../test_output.txt

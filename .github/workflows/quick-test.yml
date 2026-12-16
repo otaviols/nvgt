@@ -54,10 +54,16 @@ jobs:
         args=(-v -n)
         for t in $TESTS; do args+=("-t$t"); done
         cd test
-        # Windows runs as a game would on a machine with no sound device; Linux runs headless, which needs no display server.
-        if [ "$RUNNER_OS" = "Windows" ]; then nvgt=../release/nvgt.exe; else nvgt=../release/nvgt; export NVGT_HEADLESS=1; fi
-        "$nvgt" tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
-        grep -q "tests passed successfully" ../test_output.txt
+        # Windows runs tests.nvgt as a game would on a machine with no sound device; Linux runs nvgt --test, headless, which needs no display server.
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          ../release/nvgt.exe tests.nvgt -- "${args[@]}" 2>&1 | tee ../test_output.txt
+          grep -q "tests passed successfully" ../test_output.txt
+        else
+          targs=(-v); for t in $TESTS; do targs+=("-t${t%.nvgt}"); done
+          files=(case); if [ -n "$TESTS" ]; then files=(); for t in $TESTS; do [ -f "case/$t" ] && files+=("case/$t"); done; fi
+          set -o pipefail
+          ../release/nvgt --test "${files[@]}" -- -v 2>&1 | tee ../test_output.txt
+        fi
     - uses: actions/upload-artifact@v7
       if: always()
       with:

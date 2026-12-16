@@ -15,6 +15,7 @@
 #include <string>
 #include <angelscript.h> // the actual Angelscript header
 #include <scriptarray.h>
+#include <Poco/DirectoryIterator.h>
 #include <Poco/Exception.h>
 #include <Poco/File.h>
 #include <Poco/Glob.h>
@@ -214,12 +215,76 @@ CScriptArray* FindDirectories(const string& path) {
 	return array;
 }
 
+// Poco::Glob has no recursive wildcard: to it "**" is the same as "*", so a script had to write its own directory walk to list a tree. The functions below give glob() a "**" path segment that matches zero or more directories, and hand everything else to Poco.
+static bool glob_is_separator(char c) {
+	#ifdef _WIN32
+	if (c == '\\') return true;
+	#endif
+	return c == '/';
+}
+// Position of the first path segment that is exactly "**", or npos.
+static size_t glob_find_recursive_segment(const string& pattern) {
+	for (size_t i = 0; i + 1 < pattern.size(); i++) {
+		if (pattern[i] != '*' || pattern[i + 1] != '*') continue;
+		bool starts_segment = i == 0 || glob_is_separator(pattern[i - 1]);
+		bool ends_segment = i + 2 == pattern.size() || glob_is_separator(pattern[i + 2]);
+		if (starts_segment && ends_segment) return i;
+	}
+	return string::npos;
+}
+// Adds every directory below base (written as base + name + "/") to dirs. The depth limit stops a symbolic link loop when GLOB_FOLLOW_SYMLINKS is given.
+static void glob_walk_directories(const string& base, int options, set<string>& dirs, int depth) {
+	if (depth > 32) return;
+	try {
+		for (DirectoryIterator it(base.empty() ? string(".") : base), end; it != end; ++it) {
+			const string& name = it.name();
+			if ((options & Glob::GLOB_DOT_SPECIAL) && !name.empty() && name[0] == '.') continue;
+			if (it->isLink() && !(options & Glob::GLOB_FOLLOW_SYMLINKS)) continue;
+			if (!it->isDirectory()) continue;
+			string sub = base + name + "/";
+			if (dirs.insert(sub).second) glob_walk_directories(sub, options, dirs, depth + 1);
+		}
+	} catch (Exception&) {}
+}
+static void glob_expand(const string& pattern, int options, set<string>& files) {
+	size_t recursive = glob_find_recursive_segment(pattern);
+	if (recursive == string::npos) {
+		Glob::glob(pattern, files, options);
+		return;
+	}
+	string prefix = pattern.substr(0, recursive); // Empty or ending with a separator.
+	string rest = pattern.substr(recursive + 2);
+	while (!rest.empty() && glob_is_separator(rest[0])) rest.erase(0, 1);
+	if (rest.empty()) rest = "*"; // A trailing "**" lists everything in the tree.
+	set<string> bases;
+	if (prefix.find_first_of("*?[") == string::npos) bases.insert(prefix);
+	else {
+		set<string> matches;
+		glob_expand(prefix.substr(0, prefix.size() - 1), options, matches);
+		for (const string& m : matches) {
+			try {
+				if (File(m).isDirectory()) bases.insert(m + "/");
+			} catch (Exception&) {}
+		}
+	}
+	set<string> dirs;
+	for (const string& base : bases) {
+		dirs.insert(base); // "**" also matches zero directories.
+		glob_walk_directories(base, options, dirs, 0);
+	}
+	for (const string& dir : dirs) {
+		try {
+			glob_expand(dir + rest, options, files);
+		} catch (Exception&) {} // One unreadable directory should not empty the whole result.
+	}
+}
+
 CScriptArray* script_glob(const string& pattern, int options) {
 	// Expected to have been called from a script.
 	CScriptArray* array = CScriptArray::Create(get_array_type("array<string>"));
 	set<string> files;
 	try {
-		Glob::glob(pattern, files, options);
+		glob_expand(pattern, options, files);
 		array->Reserve(files.size());
 		for (const std::string& path : files) array->InsertLast((void*)&path);
 	} catch(Exception&) {}

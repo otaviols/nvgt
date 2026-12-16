@@ -117,6 +117,7 @@
 	#endif
 	; Includes
 	source: "release\include\*.nvgt"; DestDir: "{app}\include"; components: includes
+	source: "release\include\testing\*.nvgt"; DestDir: "{app}\include\testing"; components: includes
 	#ifdef have_docs
 		source: "doc\nvgt.chm"; DestDir: "{app}"; components: docs
 	#endif

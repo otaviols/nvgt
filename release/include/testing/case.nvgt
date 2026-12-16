@@ -1,0 +1,93 @@
+/* case.nvgt - runs the tests of one test file; nvgt --test adds it to each file it runs.
+ * A test file holds functions that return void, take no arguments and are named test_something. A test passes if it returns and fails if it throws, for example through a failed assert(). The file has no main(): this file provides it.
+ * A test can declare a level from 1 to 3 with a global such as "const int test_foo_level = 3;" (2 if it declares none): 1 for quick tests, 2 for the usual ones, 3 for slow or rarely needed ones. Only tests up to the level asked for run, unless named with -t.
+ * A test is skipped when a global such as "bool test_foo_skip" is true, for example "bool test_foo_skip = !system_is_headless;".
+ * Each result is a line starting with "##nvgt-test ", which the runner reads; anything else the tests print is passed along. The process exits with 1 if any test failed.
+ * Run one file without the runner with: nvgt -i <path to this file> my_tests.nvgt -- [-tname] [-lN]
+ *
+ * NVGT - NonVisual Gaming Toolkit
+ * Copyright (c) 2022-2025 Sam Tupy
+ * https://nvgt.dev
+ * This software is provided "as-is", without any express or implied warranty. In no event will the authors be held liable for any damages arising from the use of this software.
+ * Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+ * 1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+ * 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+ * 3. This notice may not be removed or altered from any source distribution.
+*/
+
+#pragma console
+
+namespace nvgt_test_case {
+	script_module@ game = script_get_module("nvgt_game");
+
+	void report(const string&in record) {
+		println("##nvgt-test " + record);
+	}
+	// The value of a global named after the test, such as test_foo_level, or the default if it declares none.
+	int level_of(const string&in name) {
+		int index = game.get_global_index_by_decl("const int " + name + "_level");
+		if (index < 0) index = game.get_global_index_by_decl("int " + name + "_level");
+		any@ value = game.get_global(index);
+		int64 level = 2;
+		if (@value != null) value.retrieve(level);
+		return level < 1 ? 1 : level > 3 ? 3 : int(level);
+	}
+	bool skipped(const string&in name) {
+		any@ value = game.get_global(game.get_global_index_by_decl("bool " + name + "_skip"));
+		bool skip = false;
+		return @value != null and value.retrieve(skip) and skip;
+	}
+	double real_ms_since(uint64 start) { // Tests may turn on virtual_time, which timers follow and the performance counter doesn't.
+		return double(SYSTEM_PERFORMANCE_COUNTER - start) * 1000 / SYSTEM_PERFORMANCE_FREQUENCY;
+	}
+}
+
+void main() {
+	dictionary only, disabled;
+	int max_level = 2;
+	for (uint i = 1; i < ARGS.length(); i++) {
+		if (ARGS[i].starts_with("-t")) only.set(ARGS[i].substr(2), true);
+		else if (ARGS[i].starts_with("-d")) disabled.set(ARGS[i].substr(2), true);
+		else if (ARGS[i].starts_with("-l")) max_level = parse_int(ARGS[i].substr(2));
+	}
+	int failed = 0;
+	for (uint i = 0; i < nvgt_test_case::game.get_function_count(); i++) {
+		script_function@ func = nvgt_test_case::game.get_function_by_index(i);
+		if (@func == null or !func.get_name().starts_with("test_")) continue;
+		string name = func.get_name(), short_name = name.substr(5);
+		if (disabled.exists(name) or disabled.exists(short_name)) { nvgt_test_case::report("skip " + name + " disabled"); continue; }
+		if (!only.empty() and !only.exists(name) and !only.exists(short_name)) continue;
+		if (only.empty() and nvgt_test_case::level_of(name) > max_level) { nvgt_test_case::report("skip " + name + " level"); continue; }
+		if (nvgt_test_case::skipped(name)) { nvgt_test_case::report("skip " + name + " script"); continue; }
+		if (!func.get_decl().starts_with("void " + name + "()")) {
+			nvgt_test_case::report("fail " + name + " 0");
+			nvgt_test_case::report("| a test must be declared as void " + name + "()");
+			failed++;
+			continue;
+		}
+		string[] errors;
+		string dir = cwdir();
+		uint64 start = SYSTEM_PERFORMANCE_COUNTER;
+		func({}, errors);
+		double ms = nvgt_test_case::real_ms_since(start);
+		chdir(dir);
+		virtual_time = false; // In case the test turned it on and failed before turning it off.
+		if (errors.length() == 0) {
+			nvgt_test_case::report("pass " + name + " " + ms);
+			continue;
+		}
+		failed++;
+		nvgt_test_case::report("fail " + name + " " + ms);
+		// The exception first, then where it happened, a line per record. The call stack ends at the test: below it is only this file calling it.
+		bool stack_done = false;
+		for (uint e = 0; e < errors.length() and !stack_done; e++) {
+			string[]@ lines = errors[e].replace("\r", "", true).split("\n");
+			for (uint l = 0; l < lines.length(); l++) {
+				if (lines[l].find("script_function::opCall") >= 0) { stack_done = true; break; }
+				if (lines[l].starts_with("Call stack size")) continue;
+				nvgt_test_case::report("| " + lines[l]);
+			}
+		}
+	}
+	exit(failed > 0 ? 1 : 0);
+}

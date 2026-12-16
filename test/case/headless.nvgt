@@ -7,9 +7,9 @@ bool test_headless_screen_reader_skip = !system_is_headless;
 // The default engine has no device, so the sound moves as wait() moves the clock, here the virtual one.
 void test_headless_sound() {
 	float[] pcm(44100 * 2, 0.25); // Two seconds of sound.
+	virtual_time = true; // First, so that the sound is loaded by the time load_pcm returns.
 	sound s;
 	assert(s.load_pcm(pcm, 44100, 1));
-	virtual_time = true;
 	wait(1); // Sound mixed for the time before this test isn't this sound's.
 	assert(s.play());
 	wait(1000);

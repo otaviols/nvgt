@@ -69,6 +69,7 @@ class nvgt_application : public Poco::Util::Application {
 		NVGT_EXIT
 	};
 	run_mode mode;
+	bool test_mode = false; // --test: run include/testing/runner.nvgt, which gets the remaining arguments.
 
 public:
 	nvgt_application() : mode(NVGT_RUN) {
@@ -150,6 +151,7 @@ protected:
 		options.addOption(Option("include-directory", "I", "add an aditional directory to the search path for included scripts", false, "directory", true).repeatable(true));
 		options.addOption(Option("set", "s", "set a configuration property", false, "name=value", true).repeatable(true));
 		options.addOption(Option("settings", "S", "set additional configuration properties from a file", false, "path", true).repeatable(true));
+		options.addOption(Option("test", "", "run the tests in the given test files or folders, each file in its own headless process (nvgt --test tests -- -h for the runner's options)"));
 		options.addOption(Option("headless", "", "run with no window, dialogs, sound device or screen reader, as for automated tests (the same as setting NVGT_HEADLESS=1)"));
 		options.addOption(Option("version", "V", "print version information and exit"));
 		options.addOption(Option("help", "h", "display available command line options"));
@@ -179,6 +181,10 @@ protected:
 			loadConfiguration(value);
 		else if (name == "platform")
 			g_platform = value;
+		else if (name == "test") {
+			test_mode = true;
+			config().setBool("app.no_auto_chdir", true); // Paths given to the runner are relative to where it was started, not to the runner's own folder.
+		}
 		else if (name == "headless")
 			Environment::set("NVGT_HEADLESS", "1");
 	}
@@ -256,6 +262,8 @@ protected:
 		#if defined(__APPLE__) || defined(__ANDROID__)
 		scriptfile = event_requested_file(); // Files opened from external apps on MacOS, IOS, and Android do not use command line arguments.
 		#endif
+		if (test_mode && mode == NVGT_RUN)
+			scriptfile = Path(Path::self()).parent().append("include").append("testing").append("runner.nvgt").toString();
 		if (scriptfile.empty() && (mode == NVGT_RUN || mode == NVGT_COMPILE))
 			scriptfile = args.size() > 0 ? args[0] : config().hasOption("application.gui") ? UILauncher()
 			             : "";
@@ -307,7 +315,7 @@ protected:
 		}
 		#endif
 		g_scriptpath = Path(scriptfile).makeAbsolute().makeParent().toString();
-		setupCommandLineProperty(args, 1);
+		setupCommandLineProperty(args, test_mode ? 0 : 1); // Under --test every argument is a path or an option for the runner.
 		g_command_line_args->InsertAt(0, (void*)&scriptfile);
 		ConfigureEngineOptions(g_ScriptEngine);
 		if (mode == NVGT_RUN) {

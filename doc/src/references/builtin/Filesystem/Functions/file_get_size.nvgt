@@ -4,7 +4,9 @@
 	## Arguments:
 		* const string&in filename: the name/path of the file to get the size of.
 	## Returns:
-		int64: the size of the file (in bytes).
+		int64: the size of the file (in bytes), or -1 if it cannot be found.
+	## Remarks:
+		On Android, a relative path that is not found on the filesystem is also looked up among the files bundled with `#pragma asset` inside the APK.
 */
 
 // Example:

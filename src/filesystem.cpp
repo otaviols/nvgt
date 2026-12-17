@@ -290,6 +290,16 @@ CScriptArray* script_glob(const string& pattern, int options) {
 	} catch(Exception&) {}
 	return array;
 }
+#ifdef __ANDROID__
+// Files bundled with #pragma asset live inside the APK, where stat() cannot see them, while file_get_contents (SDL_IOFromFile) reads them fine: a script asking "does it exist?" before reading got false for a file it could read. SDL_GetPathInfo also looks in the APK's assets for a relative path the filesystem doesn't have. One limit comes from Android: an asset directory that holds only subdirectories is reported as missing, because the asset manager only lists files.
+static bool android_asset_info(const string& path, SDL_PathInfo& info) {
+	string p = path;
+	while (p.size() > 1 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
+	if (p.empty() || p[0] == '/') return false;
+	return SDL_GetPathInfo(p.c_str(), &info);
+}
+#endif
+
 bool DirectoryExists(const string& path) {
 	try {
 		File f(path);
@@ -329,16 +339,6 @@ bool FileExists(const string& path) {
 	#endif
 	return false;
 }
-
-#ifdef __ANDROID__
-// Files bundled with #pragma asset live inside the APK, where stat() cannot see them, while file_get_contents (SDL_IOFromFile) reads them fine: a script asking "does it exist?" before reading got false for a file it could read. SDL_GetPathInfo also looks in the APK's assets for a relative path the filesystem doesn't have. One limit comes from Android: an asset directory that holds only subdirectories is reported as missing, because the asset manager only lists files.
-static bool android_asset_info(const string& path, SDL_PathInfo& info) {
-	string p = path;
-	while (p.size() > 1 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
-	if (p.empty() || p[0] == '/') return false;
-	return SDL_GetPathInfo(p.c_str(), &info);
-}
-#endif
 
 asINT64 FileGetSize(const string& path) {
 	#if defined(_WIN32)

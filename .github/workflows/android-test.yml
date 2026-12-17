@@ -1,0 +1,95 @@
+# Fork-only: build one branch for Linux and the Android stub, compile test/android/asset_paths.nvgt into an APK, and run it on an Android emulator.
+# Some behaviour exists only inside an APK (files bundled with #pragma asset are not on the filesystem there), and nobody working on the fork has a device: this is the only way to prove such a fix before sending it upstream.
+# Like quick-test.yml it downloads the prebuilt dependencies from nvgt.dev instead of building them with vcpkg, and keeps nothing but the log and the result.
+#   gh workflow run android-test.yml -R otaviols/nvgt -f ref=fix/something
+# The emulator is x86_64 (the GitHub Linux runners have KVM for it, the macOS ones don't); NVGT builds for arm64 only, and Android 11+ x86_64 images run arm64 code by translation.
+name: android test
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch, tag or commit to build
+        required: true
+      api_level:
+        description: Android API level of the emulator (30 or newer, for arm64 translation)
+        required: false
+        default: '34'
+permissions:
+  contents: read
+concurrency:
+  group: android-test-${{ inputs.ref }}
+  cancel-in-progress: true
+jobs:
+  apk_on_emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      APP_ID: dev.nvgt.assetpaths
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ inputs.ref }}
+    # The run script comes from this workflow's own branch, so the branch under test needs nothing but its fix and its test.
+    - uses: actions/checkout@v5
+      with:
+        path: ci
+        sparse-checkout: .github
+    - name: system packages
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y build-essential libtool libsystemd-dev libasound2-dev libx11-dev libgtk-4-dev libglib2.0-dev libspeechd-dev libudev-dev linux-libc-dev libxrandr-dev pkg-config zip
+    - uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+        cache: 'gradle'
+    - uses: nttld/setup-ndk@v1
+      id: setup-ndk
+      with:
+        ndk-version: r27
+        link-to-sdk: true
+        add-to-path: true
+    - name: build nvgt for linux
+      run: |
+        pip3 install scons --break-system-packages
+        # Both builds share the user/nvgt_config.h the first one generates: the compiler and the stub must agree on it.
+        scons -s no_stubs=1
+    - name: build the android stub
+      env:
+        ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+      run: |
+        scons -s target=android
+        cd jni
+        keytool -genkey -keyalg RSA -keysize 2048 -keystore android.keystore -dname cn=NVGT -storepass android -keypass android -validity 10000 -alias app
+        ./gradlew assembleStubRelease --no-daemon -Pandroid.injected.signing.store.file=android.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=app -Pandroid.injected.signing.key.password=android
+        ls -la ../release/stub
+    - name: compile the test into an apk
+      env:
+        NVGT_HEADLESS: '1'
+      run: |
+        echo "build-tools: $(ls $ANDROID_HOME/build-tools)"; echo "platforms: $(ls $ANDROID_HOME/platforms)"
+        cd test/android
+        ../../release/nvgt -c -pandroid -s build.product_identifier=$APP_ID -s build.product_name=asset_paths -s build.android_install=0 asset_paths.nvgt
+        ls -la
+        test -f asset_paths.apk
+    - name: enable kvm
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: run on the emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ inputs.api_level }}
+        target: google_apis
+        arch: x86_64
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+        script: bash ci/.github/workflows/android-test-run.sh
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: android_test_output
+        path: |
+          android_result.txt
+          android_logcat.txt

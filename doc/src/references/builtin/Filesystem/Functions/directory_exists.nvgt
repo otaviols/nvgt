@@ -6,7 +6,7 @@
 	## Returns:
 		bool: true if the directory exists, false otherwise.
 	## Remarks:
-		On Android, a relative path that is not found on the filesystem is also looked up among the files bundled with `#pragma asset` inside the APK. Android can only list the files of a bundled directory, so a bundled directory that contains only subdirectories is reported as missing there.
+		On Android, a relative path that is not found on the filesystem is also looked up among the files bundled with `#pragma asset` inside the APK.
 */
 
 // Example:

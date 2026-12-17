@@ -67,7 +67,13 @@ jobs:
       env:
         NVGT_HEADLESS: '1'
       run: |
-        echo "build-tools: $(ls $ANDROID_HOME/build-tools)"; echo "platforms: $(ls $ANDROID_HOME/platforms)"
+        # NVGT takes the newest build-tools (say 37.0.0) and expects android.jar in platforms/android-37, but the runner names it android-37.0: link the plain name when it is missing.
+        newest=$(ls $ANDROID_HOME/build-tools | sort -V | tail -n 1); major=${newest%%.*}
+        if [ ! -d "$ANDROID_HOME/platforms/android-$major" ]; then
+          match=$(ls $ANDROID_HOME/platforms | grep -E "^android-$major(\.[0-9]+)?$" | sort -V | tail -n 1)
+          [ -n "$match" ] && sudo ln -s "$ANDROID_HOME/platforms/$match" "$ANDROID_HOME/platforms/android-$major"
+        fi
+        echo "build-tools $newest, platform: $(ls -d $ANDROID_HOME/platforms/android-$major)"
         cd test/android
         ../../release/nvgt -c -pandroid -s build.product_identifier=$APP_ID -s build.product_name=asset_paths -s build.android_install=0 asset_paths.nvgt
         ls -la

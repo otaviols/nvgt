@@ -24,7 +24,7 @@ void main() {
 	check(directory_exists("asset_data"), "directory_exists sees the top bundled directory");
 	check(!directory_exists("asset_data/hello.txt"), "directory_exists is false for a bundled file");
 	check(!directory_exists("asset_data/missing"), "directory_exists is false for a directory that is not bundled");
-	// Known limit on Android, documented: the asset manager lists only files, so a directory holding only subdirectories looks missing there. Logged, not checked.
+	// SDL finds a bundled directory by listing it, and Android's asset manager is documented to list files only, so a directory holding only subdirectories might look missing on some Android versions. It was found on Android 14; logged, not checked.
 	results.insert_last("info directory_exists on a directory holding only subdirectories: " + directory_exists("asset_data/only_subdirs"));
 	results.insert_last(failures == 0 ? "PASS" : "FAILED");
 	string result_dir = get_preferences_path("nvgt", "asset_paths");

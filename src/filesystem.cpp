@@ -228,8 +228,13 @@ CScriptArray* script_glob(const string& pattern, int options) {
 bool DirectoryExists(const string& path) {
 	try {
 		File f(path);
-		return f.exists() && f.isDirectory();
-	} catch(Exception& e) { return false; }
+		if (f.exists() && f.isDirectory()) return true;
+	} catch(Exception& e) {}
+	#ifdef __ANDROID__
+	SDL_PathInfo info;
+	if (android_asset_info(path, info)) return info.type == SDL_PATHTYPE_DIRECTORY;
+	#endif
+	return false;
 }
 
 bool FileExists(const string& path) {
@@ -246,14 +251,29 @@ bool FileExists(const string& path) {
 	#else
 	// Check if the path exists and is a file
 	struct stat st;
-	if (stat(path.c_str(), &st) == -1)
+	if (stat(path.c_str(), &st) == -1) {
+		#ifdef __ANDROID__
+		SDL_PathInfo info;
+		if (android_asset_info(path, info)) return info.type == SDL_PATHTYPE_FILE;
+		#endif
 		return false;
+	}
 	if ((st.st_mode & S_IFDIR) != 0)
 		return false;
 	return true;
 	#endif
 	return false;
 }
+
+#ifdef __ANDROID__
+// Files bundled with #pragma asset live inside the APK, where stat() cannot see them, while file_get_contents (SDL_IOFromFile) reads them fine: a script asking "does it exist?" before reading got false for a file it could read. SDL_GetPathInfo also looks in the APK's assets for a relative path the filesystem doesn't have. One limit comes from Android: an asset directory that holds only subdirectories is reported as missing, because the asset manager only lists files.
+static bool android_asset_info(const string& path, SDL_PathInfo& info) {
+	string p = path;
+	while (p.size() > 1 && p[0] == '.' && p[1] == '/') p.erase(0, 2);
+	if (p.empty() || p[0] == '/') return false;
+	return SDL_GetPathInfo(p.c_str(), &info);
+}
+#endif
 
 asINT64 FileGetSize(const string& path) {
 	#if defined(_WIN32)
@@ -272,8 +292,13 @@ asINT64 FileGetSize(const string& path) {
 	#else
 	// Get the size of the file
 	struct stat st;
-	if (stat(path.c_str(), &st) == -1)
+	if (stat(path.c_str(), &st) == -1) {
+		#ifdef __ANDROID__
+		SDL_PathInfo info;
+		if (android_asset_info(path, info) && info.type == SDL_PATHTYPE_FILE) return asINT64(info.size);
+		#endif
 		return -1;
+	}
 	return asINT64(st.st_size);
 	#endif
 }

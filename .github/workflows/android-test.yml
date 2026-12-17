@@ -2,6 +2,7 @@
 # Some behaviour exists only inside an APK (files bundled with #pragma asset are not on the filesystem there), and nobody working on the fork has a device: this is the only way to prove such a fix before sending it upstream.
 # Like quick-test.yml it downloads the prebuilt dependencies from nvgt.dev instead of building them with vcpkg, and keeps nothing but the log and the result.
 #   gh workflow run android-test.yml -R otaviols/nvgt -f ref=fix/something
+# Until upstream has fix/aapt2-empty-argument, an APK can't be bundled on Linux from a branch without it: test a throwaway branch that merges the fix/* with it (and a control branch with only the test, which must fail), then delete both.
 # The emulator is x86_64 (the GitHub Linux runners have KVM for it, the macOS ones don't); NVGT builds for arm64 only, and Android 11+ x86_64 images run arm64 code by translation.
 name: android test
 on:

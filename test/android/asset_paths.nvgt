@@ -1,0 +1,34 @@
+// Checks that the filesystem functions see files bundled with #pragma asset. On Android those live inside the APK, where stat() cannot see them.
+// Not a test case for tests.nvgt: it is compiled into an APK and run on an emulator by .github/workflows/android-test.yml, which reads the result file it writes. Running it from source on a desktop must pass too.
+// The result goes to the preferences directory (on Android, the app's internal storage) as lines of "ok ..." or "FAIL ...", ending with "PASS" or "FAILED".
+#pragma asset "asset_data"
+
+string[] results;
+int failures = 0;
+
+void check(bool condition, const string&in what) {
+	results.insert_last((condition ? "ok " : "FAIL ") + what);
+	if (!condition) failures++;
+}
+
+void main() {
+	check(file_get_contents("asset_data/hello.txt") == "hello from the apk", "file_get_contents reads a bundled file");
+	check(file_exists("asset_data/hello.txt"), "file_exists sees a bundled file");
+	check(file_exists("./asset_data/hello.txt"), "file_exists accepts a leading ./");
+	check(file_exists("asset_data/sub/deep.txt"), "file_exists sees a bundled file in a subdirectory");
+	check(!file_exists("asset_data/missing.txt"), "file_exists is false for a file that is not bundled");
+	check(!file_exists("asset_data/sub"), "file_exists is false for a bundled directory");
+	check(file_get_size("asset_data/hello.txt") == 18, "file_get_size of a bundled file (got " + file_get_size("asset_data/hello.txt") + ")");
+	check(file_get_size("asset_data/missing.txt") == -1, "file_get_size is -1 for a file that is not bundled");
+	check(directory_exists("asset_data/sub"), "directory_exists sees a bundled directory");
+	check(directory_exists("asset_data"), "directory_exists sees the top bundled directory");
+	check(!directory_exists("asset_data/hello.txt"), "directory_exists is false for a bundled file");
+	check(!directory_exists("asset_data/missing"), "directory_exists is false for a directory that is not bundled");
+	// Known limit on Android, documented: the asset manager lists only files, so a directory holding only subdirectories looks missing there. Logged, not checked.
+	results.insert_last("info directory_exists on a directory holding only subdirectories: " + directory_exists("asset_data/only_subdirs"));
+	results.insert_last(failures == 0 ? "PASS" : "FAILED");
+	string result_dir = get_preferences_path("nvgt", "asset_paths");
+	if (result_dir.is_empty()) result_dir = "./";
+	file_put_contents(result_dir + "asset_paths_result.txt", join(results, "\n") + "\n");
+	println(join(results, "\n"));
+}
